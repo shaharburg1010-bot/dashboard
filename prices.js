@@ -32,6 +32,18 @@ export function sameScale(price, prev) {
   return Math.round(best * 1e6) / 1e6;
 }
 
+// [kind, id] for every paper in the plan: US tickers from items and actions, Israeli security numbers from actions.
+export function planWatchIds(plan) {
+  const out = [], seen = new Set(), pl = plan || {};
+  const add = (k, id) => { if (id && !seen.has(id)) { seen.add(id); out.push([k, id]); } };
+  for (const x of (pl.investments && pl.investments.items) || []) if (x && x.ticker) add('us', String(x.ticker).trim().toUpperCase());
+  for (const x of pl.actions || []) {
+    if (x && x.ticker) add('us', String(x.ticker).trim().toUpperCase());
+    if (x && x.sid) add('tase', String(x.sid).trim());
+  }
+  return out;
+}
+
 export function applyPrices(state, p) {
   const s = clone(state);
   const sm = s.finance && s.finance.shortMedium;
@@ -40,7 +52,11 @@ export function applyPrices(state, p) {
   // Already applied this file — unless a holding was added since (e.g. SPMO from the portfolio file)
   // and still has no price although the file has one. Then apply again, or it waits for the next file.
   const unpriced = (ib.holdings || []).some((h) => !(h.price > 0) && p.us && p.us[h.ticker] && p.us[h.ticker].price > 0);
-  if (sm.pricesUpdatedAt && sm.pricesUpdatedAt >= p.updatedAt && !unpriced) return { state: s, changed: false };
+  // Papers named in the plan (items and actions), held or not, keyed by ticker or security number.
+  const watchIds = planWatchIds(s.finance.plan);
+  const watchOld = s.finance.watchPrices || {};
+  const unwatched = watchIds.some(([k, id]) => !watchOld[id] && p[k] && p[k][id] && p[k][id].price > 0);
+  if (sm.pricesUpdatedAt && sm.pricesUpdatedAt >= p.updatedAt && !unpriced && !unwatched) return { state: s, changed: false };
   const fx = (p.fx && p.fx.usdIls) || ib.fxUsdIls;
   const day = ilDate(p.updatedAt);
   let any = false;
@@ -109,6 +125,19 @@ export function applyPrices(state, p) {
   if (bank.securitiesBreakdown && bank.securitiesBreakdown.length) {
     bank.securities = r2(bank.securitiesBreakdown.reduce((a, x) => a + (x.value || 0), 0));
     for (const x of bank.securitiesBreakdown) x.pct = bank.securities ? r2(x.value / bank.securities * 100) : 0;
+  }
+  // The plan's papers keep their own last price in finance.watchPrices, so a limit can be checked against
+  // the price of a paper that is not held yet. The list comes from the plan in the data, not from code.
+  if (watchIds.length || Object.keys(watchOld).length) {
+    const watch = {};
+    for (const [k, id] of watchIds) {
+      const prev = watchOld[id], q = p[k] && p[k][id];
+      if (!(q && q.price > 0)) { if (prev) watch[id] = prev; continue; }
+      const price = k === 'tase' && prev && prev.price > 0 ? sameScale(q.price, prev.price) : q.price;
+      if (k === 'tase' && prev && prev.price > 0 && Math.abs(price / prev.price - 1) > 0.15) { watch[id] = prev; continue; }
+      watch[id] = { price: Math.round(price * 1e4) / 1e4, changePct: q.changePct == null ? null : q.changePct, priceAsOf: day };
+    }
+    if (JSON.stringify(watch) !== JSON.stringify(watchOld)) { s.finance.watchPrices = watch; any = true; }
   }
   if (!any) return { state: clone(state), changed: false };
   if (usFresh) ib.pricesAsOf = day;

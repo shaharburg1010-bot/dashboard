@@ -122,3 +122,28 @@ test('prices: tickers from the data are added to the config (a new paper in the 
   assert.equal(c.fx, 'USDILS');
   assert.deepEqual(withDataTickers({ us: ['QQQ'], tase: [] }, null).us, ['QQQ']);
 });
+
+test('prices: papers in the plan that are not held get their own price in finance.watchPrices', () => {
+  const s0 = state();
+  s0.finance.plan = { investments: { items: [{ ticker: 'onto' }] },
+    actions: [{ item: 'ת"א 35', sid: '1225994' }, { item: 'QQQ', ticker: 'QQQ' }, { item: 'המרה', side: 'המרה' }] };
+  const P3 = { updatedAt: '2026-12-01T20:00:00Z', fx: { usdIls: 3.24 }, us: { QQQ: { price: 658.15, changePct: 1.1 }, ONTO: { price: 189.46, changePct: 6.19 } },
+    tase: { '1225994': { price: 6610, changePct: 2.46 } } };
+  const { state: s, changed } = applyPrices(s0, P3);
+  assert.equal(changed, true);
+  const w = s.finance.watchPrices;
+  assert.deepEqual(Object.keys(w).sort(), ['1225994', 'ONTO', 'QQQ']);
+  assert.equal(w['1225994'].price, 6610); assert.equal(w.ONTO.price, 189.46); assert.equal(w.QQQ.priceAsOf, '01.12.2026');
+  // same file again → nothing to do
+  assert.equal(applyPrices(s, P3).changed, false);
+  // a paper added to the plan later is priced from the same file, without waiting for a new one
+  const s1 = JSON.parse(JSON.stringify(s)); s1.finance.plan.actions.push({ item: 'SPMO', ticker: 'SPMO' });
+  const P4 = Object.assign({}, P3, { us: Object.assign({ SPMO: { price: 126.39, changePct: 1.93 } }, P3.us) });
+  assert.equal(applyPrices(s1, P4).state.finance.watchPrices.SPMO.price, 126.39);
+  // next day: the source answers in shekels → kept in the same scale; a paper left out of the plan is dropped
+  const s2 = JSON.parse(JSON.stringify(s)); s2.finance.plan.investments.items = [];
+  const P5 = { updatedAt: '2026-12-02T20:00:00Z', us: {}, tase: { '1225994': { price: 66.4, changePct: 0.45 } } };
+  const w2 = applyPrices(s2, P5).state.finance.watchPrices;
+  assert.equal(w2['1225994'].price, 6640); assert.equal(w2['1225994'].priceAsOf, '02.12.2026');
+  assert.equal(w2.QQQ.price, 658.15); assert.equal(w2.ONTO, undefined);
+});
