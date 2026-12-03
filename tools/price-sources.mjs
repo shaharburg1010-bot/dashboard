@@ -82,3 +82,29 @@ export function bizportalEtfQuote(html) {
   if (ch != null && /fall|down|drop/.test(m[2] || '') && ch > 0) ch = -ch;
   return { price, changePct: ch == null || isNaN(ch) ? null : ch, src: 'bizportal-etf' };
 }
+
+// TheMarker page of a TASE ETF (קרן סל), e.g. finance.themarker.com/etf/1225994. The class names are
+// generated, so the cells are found by their Hebrew labels:
+//   <td ...>שער אחרון</td><td ...>6,779.00</td> ... <td ...>שינוי ב-%</td><td ...>‎-0.02</td>
+//   <td ...>מועד עדכון אחרון</td><td ...>03/12/2026</td>
+// The date matters: Bizportal kept showing the 24.11 price of 1225994 for over a week (found 3.12.2026).
+export function themarkerQuote(html) {
+  const cell = (label) => {
+    const m = new RegExp(label + '\\s*</td>\\s*<td[^>]*>\\s*([^<]*)<').exec(String(html || ''));
+    return m ? m[1].replace(/[\u200e\u200f\u202a-\u202e]/g, '').trim() : '';
+  };
+  const price = num(cell('שער אחרון'));
+  if (!(price > 0)) throw new Error('themarker: no price');
+  const ch = num(cell('שינוי ב-%'));
+  const d = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(cell('מועד עדכון אחרון'));
+  const asOf = d ? `${d[3]}-${d[2].padStart(2, '0')}-${d[1].padStart(2, '0')}` : null;
+  return { price, changePct: isNaN(ch) ? null : round(ch, 2), asOf, src: 'themarker' };
+}
+
+// A quote that says it is from more than `days` days ago is stale (a source that stopped updating).
+// Quotes without a date are not judged.
+export function isStale(q, now = new Date(), days = 5) {
+  if (!q || !q.asOf) return false;
+  const t = Date.parse(q.asOf + 'T12:00:00Z');
+  return isFinite(t) && now.getTime() - t > days * 86400000;
+}

@@ -6,7 +6,7 @@
 // so the app keeps its previous price for it (and shows it as not updated).
 // Parsing lives in price-sources.mjs (tested). Run locally: node tools/fetch-prices.mjs > prices.json
 import { readFileSync } from 'node:fs';
-import { yahooQuote, mayaQuote, htmlQuote, bizportalEtfQuote } from './price-sources.mjs';
+import { yahooQuote, mayaQuote, htmlQuote, bizportalEtfQuote, themarkerQuote, isStale } from './price-sources.mjs';
 
 const CFG_URL = new URL('../prices.config.json', import.meta.url);
 export const readPriceConfig = () => JSON.parse(readFileSync(CFG_URL, 'utf8'));
@@ -44,6 +44,9 @@ async function stooq(ticker) {
 async function tase(id) {
   const maya = { 'X-Maya-With': 'allow', Referer: 'https://maya.tase.co.il/', Origin: 'https://maya.tase.co.il' };
   const tries = [
+    // ETFs: TheMarker first, because its page carries the date of the price (stale quotes are skipped below).
+    // Mutual funds have no /etf page there, so they fall through to Maya.
+    ['themarker', async () => themarkerQuote(await get(`https://finance.themarker.com/etf/${id}`, { text: true }))],
     ['maya-v1', async () => mayaQuote(await get(`https://maya.tase.co.il/api/v1/funds/mutual/${id}`, { headers: maya }))],
     ['maya', async () => mayaQuote(await get(`https://mayaapi.tase.co.il/api/fund/details?fundId=${id}`, { headers: maya }))],
     ['funder', async () => htmlQuote(await get(`https://www.funder.co.il/fund/${id}`, { text: true }), 'funder')],
@@ -54,7 +57,11 @@ async function tase(id) {
   ];
   const errs = [];
   for (const [name, t] of tries) {
-    try { return { time: new Date().toISOString(), ...(await t()) }; }
+    try {
+      const q = await t();
+      if (isStale(q)) throw new Error('stale price from ' + q.asOf);
+      return { time: new Date().toISOString(), ...q };
+    }
     catch (e) { errs.push(name + ': ' + e.message.replace(/^https?:\/\/\S+ → /, '')); }
   }
   throw new Error(errs.join(' | '));

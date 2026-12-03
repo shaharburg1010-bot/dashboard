@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { yahooQuote, mayaQuote, htmlQuote, deepFind, bizportalEtfQuote } from '../tools/price-sources.mjs';
+import { yahooQuote, mayaQuote, htmlQuote, deepFind, bizportalEtfQuote, themarkerQuote, isStale } from '../tools/price-sources.mjs';
 
 // Yahoo range=5d: chartPreviousClose is 5 days back; the daily change must use yesterday's close.
 const day = (d, h = 20) => Date.UTC(2026, 10, d, h) / 1000;
@@ -42,4 +42,19 @@ test('bizportal ETF page: price, and the change sign from rise/fall', () => {
   assert.deepEqual(bizportalEtfQuote(up), { price: 3683.36, changePct: 0.2, src: 'bizportal-etf' });
   assert.equal(bizportalEtfQuote(up.replace('rise', 'fall')).changePct, -0.2);
   assert.throws(() => bizportalEtfQuote('<html></html>'), /no price/);
+});
+
+test('themarker ETF page: price, signed change (with a direction mark) and the date', () => {
+  const row = (l, v) => `<tr class="fi he"><td class="qn qo xe">${l}</td><td class="qn qo ce qp">${v}</td></tr>`;
+  const page = (p, c, d) => '<table><tbody>' + row('שער אחרון', p) + row('שינוי באגורות', '180.15') + row('שינוי ב-%', c) + row('מועד עדכון אחרון', d) + '</tbody></table>';
+  assert.deepEqual(themarkerQuote(page('6,779.00', '2.73', '03/12/2026')), { price: 6779, changePct: 2.73, asOf: '2026-12-03', src: 'themarker' });
+  assert.equal(themarkerQuote(page('3,684.87', '\u200e-0.02', '03/12/2026')).changePct, -0.02);
+  assert.throws(() => themarkerQuote('<html></html>'), /no price/);
+});
+
+test('a quote dated more than 5 days back is stale; an undated one is not judged', () => {
+  const now = new Date('2026-12-03T15:00:00Z');
+  assert.equal(isStale({ asOf: '2026-11-24' }, now), true);
+  assert.equal(isStale({ asOf: '2026-12-01' }, now), false);
+  assert.equal(isStale({ price: 1 }, now), false);
 });
