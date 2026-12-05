@@ -12,6 +12,15 @@ You own both the data and the code. Shahar is not a programmer: explain changes 
 
 Showing something new always needs both: the data in the place the screen reads, and screen code that reads it.
 
+## Every code task: goal, check, tools (Shahar, 5.12.2026)
+Before a task that writes or changes code (not a data-only change), write Shahar three short lines in Hebrew and wait for his OK or correction:
+- **Goal:** what works at the end, in a user's words.
+- **How we check:** what counts as success (what he sees on the screen, no console errors, tests pass).
+- **Tools:** what you will run to check it yourself (tests, a local run, a screenshot).
+
+Do not say "done" before the check ran and passed; show him what ran and what came out. A short quality remark from Shahar ("confusing, make it simpler") is enough to improve on, without him explaining how.
+Before a big change (rewrite, new library, new data shape, money or price logic), first save the current version's output on fixed inputs and check the new version returns exactly the same. Any difference: stop and explain it to Shahar; never edit the check to make it pass.
+
 ## The data-first rule (Shahar, 27.11.2026) — applies to EVERY dashboard change
 Content must be data, never code. Every list on a page (items, names, schedules, groups, photos, texts that
 Shahar may want to change) is read from the stored data, and adding, removing or editing an item is done with a
