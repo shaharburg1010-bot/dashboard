@@ -123,6 +123,23 @@ test('daily backup of life.db once a day, old copies trashed', async () => {
   } finally { s.stop(); }
 });
 
+test('backups keep only the last 7 days, the oldest go to the trash', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bridge-'));
+  const store = openStore(path.join(dir, 'life.db'));
+  try {
+    const drive = fakeDrive();
+    let t = Date.UTC(2026, 10, 20, 10);
+    const bridge = makeBridge({ store, drive, folders: FOLDERS, inboxFolders: FOLDERS, snapshotFolder: 'SNAP',
+      snapshotName: 'dashboard-snapshot.json', log: () => {}, now: () => t });
+    for (let d = 0; d < 10; d++) { await bridge.run({ minGapMs: 0 }); t += 24 * 3600 * 1000; }
+    const folder = await drive.findInFolder('SNAP', 'גיבוי דשבורד');
+    const kept = [...drive.files.values()].filter((f) => f.parent === folder && !f.trashed).map((f) => f.name).sort();
+    assert.equal(kept.length, 7);
+    assert.equal(kept[0], 'life-2026-11-23.db');
+    assert.equal(kept[6], 'life-2026-11-29.db');
+  } finally { store.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('a failed Google permission is reported, nothing else runs', async () => {
   const s = setup();
   try {

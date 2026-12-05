@@ -2,7 +2,7 @@
 //   1. inbox files ("dashboard-inbox") that Claude's agents drop in Drive -> applied here, then trashed
 //   2. the investment portfolio block in "תיק השקעות.md" -> applied when it changed
 //   3. dashboard-snapshot.json (read-only copy for the agents) -> rewritten when the data changed
-//   4. once a day, a copy of the whole life.db -> Drive folder "גיבוי דשבורד" (last 14 kept)
+//   4. once a day, a copy of the whole life.db -> Drive folder "גיבוי דשבורד" (last 7 kept)
 // Changes go through the same merge as everything else (store.applyOps), exactly as if typed on the phone.
 // Runs every few minutes, and right away when the app asks (POST /v1/pull, the sync button).
 import fs from 'node:fs';
@@ -45,7 +45,7 @@ export function serverView(store) {
 }
 
 export function makeBridge({ store, drive, folders, inboxFolders, snapshotFolder, snapshotName,
-  backupFolderName = 'גיבוי דשבורד', backupKeep = 14, log = (m) => console.log(m), now = () => Date.now() }) {
+  backupFolderName = 'גיבוי דשבורד', backupKeep = 7, log = (m) => console.log(m), now = () => Date.now() }) {
   store.db.exec('CREATE TABLE IF NOT EXISTS dash_meta(key TEXT PRIMARY KEY, value TEXT NOT NULL)');
   const qGet = store.db.prepare('SELECT value FROM dash_meta WHERE key = ?');
   const qSet = store.db.prepare('INSERT INTO dash_meta(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
