@@ -134,6 +134,13 @@
   .fb-kpi-n, .fb-big2 { font-size: 23px; }
   .fb-h-w { display: none; } .fb-holdings th:nth-child(2) { display: none; }
   .fb-h-name span { max-width: 120px; }
+  /* Phone: holdings show the ticker only, so every column fits without scrolling sideways */
+  .fb-holdings .fb-h-name span { display: none; }
+  .fb-holdings .fb-h-name b { max-width: 78px; font-size: 13px; line-height: 1.25; }
+  .fb-holdings { font-size: 12px; }
+  .fb-holdings th { font-size: 11px; }
+  .fb-holdings th, .fb-holdings td { padding-left: 3px; padding-right: 3px; }
+  .fb-holdings .fb-h-avg small { font-size: 10px; }
   .fb-target { grid-template-columns: 104px 1fr 76px; font-size: 12.5px; }
   .fb-axis { font-size: 15px; }
   .fb-re-top { gap: 16px; }
