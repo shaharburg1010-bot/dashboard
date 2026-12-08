@@ -112,6 +112,41 @@ test('portfolio costs are applied again if the phone wrote the block over them',
   } finally { s.stop(); }
 });
 
+test('portfolio quantities and cash come back if the phone wrote an older block over them', async () => {
+  const s = setup();
+  try {
+    const md = 'x\n```json portfolio\n' + JSON.stringify({ holdings: [{ ticker: 'QQQ', name: 'QQQ', shares: 11, costUsd: 597.67 }], bank: [{ sid: '1225994', label: 'סל', units: 244, costIls: 16104 }], cashUsd: 77.44 }) + '\n```\n';
+    s.drive.add('F', 'תיק השקעות.md', md);
+    await s.bridge.run();
+    assert.equal(serverView(s.store).finance.shortMedium.ibkr.holdings[0].shares, 11);
+    // the phone updates prices from an older copy: quantity, cost and cash from before the purchase
+    const old = { ibkr: { holdings: [{ ticker: 'QQQ', name: 'QQQ', shares: 9, costBasis: 586.88, price: 644.95 }], cashUsd: 1769.44 },
+      bank: { securitiesBreakdown: [{ sid: '1225994', label: 'סל', units: 200, costIls: 16104, value: 13600, price: 6800 }] } };
+    s.store.applyOps([makeOp('fields', 'finance.shortMedium', { value: old, deleted: false }, new Date().toISOString())], 'app');
+    await s.bridge.run({ minGapMs: 0 });
+    const sm = serverView(s.store).finance.shortMedium;
+    assert.equal(sm.ibkr.holdings[0].shares, 11);
+    assert.equal(sm.ibkr.holdings[0].costBasis, 597.67);
+    assert.equal(sm.ibkr.holdings[0].price, 644.95);       // the price the phone wrote stays
+    assert.equal(sm.ibkr.cashUsd, 77.44);
+    assert.equal(sm.bank.securitiesBreakdown[0].units, 244);
+  } finally { s.stop(); }
+});
+
+test('portfolio is not applied again when the app shows the manual edits on top of the file', async () => {
+  const s = setup();
+  try {
+    const md = 'x\n```json portfolio\n' + JSON.stringify({ holdings: [{ ticker: 'QQQ', name: 'QQQ', shares: 11, costUsd: 597.67 }], cashUsd: 77.44 }) + '\n```\n';
+    s.drive.add('F', 'תיק השקעות.md', md);
+    s.store.applyOps([makeOp('fields', 'finance.manualEdits', { value: { holdings: { QQQ: { shares: 12 } } }, deleted: false }, new Date().toISOString())], 'app');
+    await s.bridge.run();
+    assert.equal(serverView(s.store).finance.shortMedium.ibkr.holdings[0].shares, 12);
+    const { portfolioOutOfDate } = await import('../server/bridge.mjs');
+    const found = JSON.parse(md.split('\n')[2]);
+    assert.equal(portfolioOutOfDate(serverView(s.store), found), false);
+  } finally { s.stop(); }
+});
+
 test('daily backup of life.db once a day, old copies trashed', async () => {
   const s = setup();
   try {

@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 import { SECTION_IDS, SECTION_NAMES, mergeDocs } from '../sections.js';
 import { toState, diff } from '../model.js';
 import { INBOX_MARK, applyChanges, parseLoose } from '../inbox.js';
-import { PORTFOLIO_NAME, extractPortfolio, portfolioChanges } from '../portfolio.js';
+import { PORTFOLIO_NAME, extractPortfolio, portfolioChanges, mergeManual } from '../portfolio.js';
 
 // true when the file gives a cost that the data no longer has
 export function portfolioCostsMissing(view, p) {
@@ -30,6 +30,33 @@ export function portfolioCostsMissing(view, p) {
     const d = hs.find((y) => y && y.ticker === h.ticker);
     if (d && !isNum(d.costBasis)) return true;
   }
+  return false;
+}
+// true when the data no longer shows what the file (with Shahar's manual edits on top) says is held:
+// a cost went missing, or a quantity or the dollar cash differs. The phone writes the whole
+// finance.shortMedium block when it updates prices, so a phone that has not synced yet can put back
+// quantities from before a purchase. (Happened 1.12-8.12.2026: QQQ and SPMO stayed at the old amounts.)
+export function portfolioOutOfDate(view, p) {
+  if (portfolioCostsMissing(view, p)) return true;
+  const fin = (view && view.finance) || {};
+  const m = mergeManual(p, fin.manualEdits);
+  const sm = fin.shortMedium || {};
+  const ib = sm.ibkr || {};
+  const isNum = (x) => typeof x === 'number' && isFinite(x);
+  const hs = ib.holdings || [];
+  for (const h of m.holdings || []) {
+    if (!h || !h.ticker || !isNum(h.shares)) continue;
+    const d = hs.find((y) => y && y.ticker === h.ticker);
+    if (!d || d.shares !== h.shares) return true;
+    if (isNum(h.costUsd) && d.costBasis !== h.costUsd) return true;
+  }
+  const rows = (sm.bank && sm.bank.securitiesBreakdown) || [];
+  for (const x of m.bank || []) {
+    if (!x || !x.sid || !isNum(x.units)) continue;
+    const d = rows.find((y) => y && String(y.sid) === String(x.sid));
+    if (!d || d.units !== x.units) return true;
+  }
+  if (isNum(m.cashUsd) && ib.cashUsd !== m.cashUsd) return true;
   return false;
 }
 const hash = (s) => crypto.createHash('sha1').update(s).digest('hex');
@@ -96,10 +123,10 @@ export function makeBridge({ store, drive, folders, inboxFolders, snapshotFolder
     const found = extractPortfolio(await drive.readText(id));
     if (!found) return;
     const view = serverView(store);
-    // Applied once per change of the block, and again if a cost from the file went missing from the data:
+    // Applied once per change of the block, and again if the data drifted from the file (portfolioOutOfDate):
     // the phone writes a whole block (e.g. finance.shortTerm) when it updates prices, so if it did that
     // from a copy older than the portfolio change, it drops the costs. (Happened 23.11.2026.)
-    if (getMeta('portfolioApplied') === hash(found.text) && !portfolioCostsMissing(view, found.data)) return;
+    if (getMeta('portfolioApplied') === hash(found.text) && !portfolioOutOfDate(view, found.data)) return;
     const r = apply(portfolioChanges(view, found.data), 'portfolio');
     setMeta('portfolioApplied', hash(found.text));
     note(`תיק ההשקעות מהקובץ (${found.data.asOf || ''}): ${r.n} שינויים` + (r.errors.length ? ' · דולגו: ' + r.errors.join('; ') : ''));
