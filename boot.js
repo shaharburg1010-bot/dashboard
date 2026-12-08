@@ -148,7 +148,6 @@ async function runSync() {
         try { await pullPortfolio(); }
         catch (e) { if (!server && (e.name === 'AuthError' || e.name === 'NetError')) throw e; log('תיק ההשקעות מ-Drive: ' + e.message); }
       }
-      await pullPrices(forcePrices); forcePrices = false;
       if (!server) { try { await syncSecrets(); } catch (e) { if (e.name === 'AuthError' || e.name === 'NetError') throw e; log('מפתחות AI: ' + e.message); } }
       else if (auth.getToken()) { try { await syncSecrets(); } catch (e) { log('מפתחות AI: ' + e.message); } }
       let pushed = 0, restored = 0; const failed = [];
@@ -173,6 +172,12 @@ async function runSync() {
         }
       }
       if (failed.length < SECTION_IDS.length) await store.setMeta('lastSync', new Date().toISOString());
+      // Prices only after the data came down: applying them to an old copy writes the whole finance block
+      // back with old quantities, over the server's newer ones. (Happened 8.12.2026: QQQ and SPMO.)
+      if (!failed.length) {
+        if (await pullPrices(forcePrices)) again = true;   // the new prices go up in the next round
+        forcePrices = false;
+      }
       // Inbox files whose changes are now in MEMORY.md go to the trash.
       for (const f of inboxFiles) if (!failed.some((m) => m.startsWith(SECTION_NAMES[f.sec] + ':'))) {
         try { await drive.trash(f.id); } catch (e) { log('לא הצלחתי להעביר לפח קובץ עדכון: ' + e.message); }
@@ -366,11 +371,12 @@ async function pullPrices(force) {
     await store.setMeta('pricesChecked', Date.now());
     await saveChain;
     const { state, changed } = applyPrices(await currentView(), p);
-    if (!changed) return;
+    if (!changed) return false;
     const ops = diff(await currentView(), state);
     await store.addOps(ops);
     log('מחירים עודכנו (' + new Date(p.updatedAt).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) + ')' + (p.errors && p.errors.length ? ' · חסרים: ' + p.errors.map((e) => e.split(':')[0]).join(', ') : ''));
-  } catch (e) { log('מחירים: ' + e.message); }
+    return ops.length > 0;
+  } catch (e) { log('מחירים: ' + e.message); return false; }
 }
 
 // ---------------- before the data is in the MEMORY.md files ----------------
