@@ -124,3 +124,10 @@ test('portfolio: plan rules and texts pass through from the file', () => {
   const pl = portfolioChanges(state(), b).find((c) => c.set === 'finance.plan').value;
   assert.equal(pl.rules.length, 2); assert.equal(pl.secondHalfRule, 'חצי שני מהקובץ'); assert.equal(pl.longTermRule, 'ארוך מהקובץ');
 });
+
+test('portfolio: a short name set on an Israeli paper survives a portfolio update', () => {
+  const s0 = state();
+  s0.finance.shortMedium.bank.securitiesBreakdown[1].short = 'בנק ביטוח';
+  const { state: s } = applyChanges(s0, portfolioChanges(s0, BLOCK));
+  assert.equal(s.finance.shortMedium.bank.securitiesBreakdown[0].short, 'בנק ביטוח');
+});

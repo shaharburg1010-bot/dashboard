@@ -974,7 +974,7 @@
 
     // securities (Israel + abroad) as one list
     var hold = (bank.securitiesBreakdown||[]).map(function(x){
-      return {name:x.label, tk:null, v:x.value||0, gain:x.gainPct, day:x.changePct, where:'ישראל',
+      return {name:x.label, short:x.short, tk:null, v:x.value||0, gain:x.gainPct, day:x.changePct, where:'ישראל',
               cur:'', price:x.price, avg:avgCostOf(null, x.price, x.gainPct)};
     }).concat((ib.holdings||[]).map(function(h){
       return {name:h.name, tk:h.ticker, v:h.valueIls||0, gain:h.gainPct, day:h.changePct, where:'חו״ל',
@@ -1051,7 +1051,7 @@
     var hRows = hold.slice().sort(function(a,b){ return b.v-a.v; }).map(function(h){
       var w = secV ? h.v/secV*100 : 0;
       var color = h.tk ? (FB_TICKER[h.tk]||FB.blue) : FB.blue;
-      return '<tr><td class="fb-h-name"><b>'+esc(h.tk || h.name.replace(/^(קרן מחקה מדד|ETF מחקה מדד) /,'').replace(/ — .*$/,''))+'</b><span>'+esc(h.tk ? h.name : 'ישראל')+'</span></td>'
+      return '<tr><td class="fb-h-name"><b>'+esc(h.tk || h.short || h.name.replace(/^(קרן מחקה מדד|ETF מחקה מדד) /,'').replace(/ — .*$/,''))+'</b><span>'+esc(h.tk ? h.name : 'ישראל')+'</span></td>'
         + '<td class="fb-h-w"><div class="fb-bar"><i style="width:'+w.toFixed(1)+'%;background:'+color+'"></i></div><span dir="ltr">'+w.toFixed(0)+'%</span></td>'
         + '<td class="fb-h-v">'+fmtK(h.v)+'</td><td class="fb-h-avg">'+avgCostHTML(h)+'</td><td class="fb-h-p">'+pctHTML(h.gain,1)+'</td><td class="fb-h-p">'+signedK(gainIlsOf(h.v, h.gain))+'</td><td class="fb-h-p fb-dim">'+pctHTML(h.day)+'</td></tr>';
     }).join('');

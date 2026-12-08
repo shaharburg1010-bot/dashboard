@@ -45,7 +45,7 @@ curl -s http://127.0.0.1:8787/v1/history/finance/<version>
 | Medium range (all securities at the bank) | `finance.shortMedium.bank.securities` + `finance.shortMedium.ibkr.totalIls` + `ibkr.cashUsd` × `ibkr.fxUsdIls` |
 | Long range | `finance.longTerm.pension.value` + `finance.longTerm.menorahGemel.value` + `finance.shortMedium.studyFund.value` + `finance.shortMedium.analystGemel.value` |
 | Total investments | short + medium + long |
-| Holdings table, Israel | `finance.shortMedium.bank.securitiesBreakdown[]`: `label`, `units`, `price`, `value`, `gainPct`, `changePct`, `sid` |
+| Holdings table, Israel | `finance.shortMedium.bank.securitiesBreakdown[]`: `label`, `units`, `price`, `value`, `gainPct`, `changePct`, `sid`, optional `short` (a short name shown instead of the label, like a ticker) |
 | Holdings table, abroad | `finance.shortMedium.ibkr.holdings[]`: `ticker`, `name`, `shares`, `price`, `valueUsd`, `valueIls`, `gainPct`, `changePct` |
 | Real estate | `finance.realEstate`: `currentEstLow`, `currentEstHigh`, `mortgage`, `purchaseDate`, `monthlyNet`, `oneTimeCosts` |
 | Loan | `finance.loan.amount` |
