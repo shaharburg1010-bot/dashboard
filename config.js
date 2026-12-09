@@ -26,4 +26,4 @@ export const SNAPSHOT_NAME = 'dashboard-snapshot.json';
 export const PRICES_URL = 'https://raw.githubusercontent.com/shaharburg1010-bot/dashboard/prices/prices.json';
 
 // The sync service on Shahar's own server (server/app.mjs). Reachable only from his devices, through Tailscale.
-export const SERVER_URL = 'https://claude-cloud.tail169321.ts.net:8443';
+export const SERVER_URL = 'https://mini.tail169321.ts.net:8443';
