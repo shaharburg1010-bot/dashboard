@@ -29,6 +29,9 @@ test('maya: price and change found by name at any depth', () => {
   assert.deepEqual(mayaQuote({ UnitValuePrice: 245.1, DayYield: -0.31 }), { price: 245.1, changePct: -0.31, src: 'maya' });
   assert.deepEqual(mayaQuote({ data: { fund: { sellPrice: '245.10', dailyYield: '0.12' } } }), { price: 245.1, changePct: 0.12, src: 'maya' });
   assert.throws(() => mayaQuote({ name: 'x' }));
+  // the day the price belongs to (Maya v1: ratesAsOf, yields.dueDate)
+  assert.equal(mayaQuote({ purchasePrice: 431.62, ratesAsOf: '2026-12-09', yields: { dueDate: '2026-12-09', dayYield: -1.9 } }).asOf, '2026-12-09');
+  assert.equal(mayaQuote({ fund: { sellPrice: 1, dueDate: '2026-12-08T00:00:00' } }).asOf, '2026-12-08');
   assert.ok(isNaN(deepFind({ a: { b: 'x' } }, ['b'])));
 });
 test('html pages: numbers embedded as JSON', () => {

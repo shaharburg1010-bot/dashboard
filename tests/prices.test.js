@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyPrices, sameScale } from '../prices.js';
+import { applyPrices, sameScale, isTodayChange, usChangeDate, taseChangeDate } from '../prices.js';
 
 const state = () => ({ finance: { shortMedium: {
   ibkr: { fxUsdIls: 3.112, holdings: [
@@ -146,4 +146,73 @@ test('prices: papers in the plan that are not held get their own price in financ
   const w2 = applyPrices(s2, P5).state.finance.watchPrices;
   assert.equal(w2['1225994'].price, 6640); assert.equal(w2['1225994'].priceAsOf, '02.12.2026');
   assert.equal(w2.QQQ.price, 658.15); assert.equal(w2.ONTO, undefined);
+});
+
+// ---- daily change = today only (Shahar, 10.12.2026) ----
+// 10.12.2026 is a Thursday. December: Israel UTC+2, New York UTC−5. TASE trades Mon–Fri, US Mon–Fri.
+// `shown` is the screen's rule (dayChg in legacy.js): the change only when its trading day is today in Israel.
+const shown = (x, now) => (isTodayChange(x.changeDate, new Date(now)) ? x.changePct : null);
+const dayState = () => { const s = state(); s.finance.shortMedium.bank.securitiesBreakdown[1].sid = '5133236'; return s; };
+const quotes = (updatedAt, usTime, taseAsOf) => ({ updatedAt, fx: { usdIls: 3.2 },
+  us: { QQQ: { price: 700, changePct: 0.6, time: usTime, src: 'yahoo' }, AINT: { price: 30, changePct: 1.6, time: usTime, src: 'yahoo' } },
+  tase: { '5130661': { price: 245, changePct: -0.8, asOf: taseAsOf, src: 'themarker' }, '5133236': { price: 455, changePct: 0.4, asOf: taseAsOf, src: 'maya' } } });
+const view = (s, now) => ({
+  us: s.finance.shortMedium.ibkr.holdings.map((h) => shown(h, now)),
+  il: s.finance.shortMedium.bank.securitiesBreakdown.map((x) => shown(x, now)) });
+
+test('daily: before the TASE opens nothing shows; after it opens only Israeli papers', () => {
+  // 08:30 Israel: yesterday's US close (16:00 NY = 21:00Z) and yesterday's TASE date
+  let s = applyPrices(dayState(), quotes('2026-12-10T06:30:00Z', '2026-12-09T21:00:00Z', '2026-12-09')).state;
+  assert.equal(s.finance.shortMedium.ibkr.holdings[0].changeDate, '2026-12-09');
+  assert.deepEqual(view(s, '2026-12-10T06:30:00Z'), { us: [null, null], il: [null, null] });
+  // 10:30 Israel: TASE traded today, Wall Street not yet
+  s = applyPrices(s, quotes('2026-12-10T08:30:00Z', '2026-12-09T21:00:00Z', '2026-12-10')).state;
+  assert.deepEqual(view(s, '2026-12-10T08:30:00Z'), { us: [null, null], il: [-0.8, 0.4] });
+});
+
+test('daily: after the US opens both show; the final move stays until 00:00 Israel, then resets', () => {
+  // 17:00 Israel = 10:00 NY
+  let s = applyPrices(dayState(), quotes('2026-12-10T15:00:00Z', '2026-12-10T14:59:00Z', '2026-12-10')).state;
+  assert.deepEqual(view(s, '2026-12-10T15:00:00Z'), { us: [0.6, 1.6], il: [-0.8, 0.4] });
+  // 23:30 Israel: the US closed at 23:00, the day's final move still shows
+  s = applyPrices(s, quotes('2026-12-10T21:30:00Z', '2026-12-10T21:00:00Z', '2026-12-10')).state;
+  assert.deepEqual(view(s, '2026-12-10T21:30:00Z'), { us: [0.6, 1.6], il: [-0.8, 0.4] });
+  // 00:30 Israel on Friday: reset without any new price
+  assert.deepEqual(view(s, '2026-12-10T22:30:00Z'), { us: [null, null], il: [null, null] });
+  // an after-hours quote time after 00:00 Israel is still Thursday in New York → not Friday's change
+  assert.equal(usChangeDate({ time: '2026-12-10T23:30:00Z', src: 'yahoo' }), '2026-12-10');
+  s = applyPrices(s, quotes('2026-12-10T23:40:00Z', '2026-12-10T23:30:00Z', '2026-12-10')).state;
+  assert.deepEqual(view(s, '2026-12-10T23:40:00Z'), { us: [null, null], il: [null, null] });
+});
+
+test('daily: Friday both markets trade; Saturday (or a TASE holiday) shows nothing', () => {
+  const s = applyPrices(dayState(), quotes('2026-12-11T17:00:00Z', '2026-12-11T16:30:00Z', '2026-12-11')).state;
+  assert.deepEqual(view(s, '2026-12-11T17:00:00Z'), { us: [0.6, 1.6], il: [-0.8, 0.4] });
+  // Saturday: the sources still give Friday's quotes
+  const sat = applyPrices(s, quotes('2026-12-12T09:00:00Z', '2026-12-11T21:00:00Z', '2026-12-11')).state;
+  assert.deepEqual(view(sat, '2026-12-12T09:00:00Z'), { us: [null, null], il: [null, null] });
+  // a TASE holiday on a weekday: the Israeli quote keeps the last trading day, US trades
+  const hol = applyPrices(s, quotes('2026-12-14T17:00:00Z', '2026-12-14T16:00:00Z', '2026-12-11')).state;
+  assert.deepEqual(view(hol, '2026-12-14T17:00:00Z'), { us: [0.6, 1.6], il: [null, null] });
+});
+
+test('daily: trade day of a quote without a date', () => {
+  assert.equal(usChangeDate({ price: 1, time: '2026-12-10T08:00:00Z', src: 'stooq' }), null);   // fetch time, not a trade
+  assert.equal(usChangeDate({ price: 1, asOf: '2026-12-09', src: 'stooq' }), '2026-12-09');
+  assert.equal(usChangeDate(undefined), null);
+  // TASE: Yahoo's own trade time; otherwise a moved price traded today, an unchanged one keeps its day
+  assert.equal(taseChangeDate({ src: 'yahoo', time: '2026-12-10T08:00:00Z' }, 1, 1, null, '2026-12-10T09:00:00Z'), '2026-12-10');
+  assert.equal(taseChangeDate({ src: 'bizportal' }, 240, 241, '2026-12-09', '2026-12-10T08:00:00Z'), '2026-12-10');
+  assert.equal(taseChangeDate({ src: 'bizportal' }, 240, 240, '2026-12-09', '2026-12-10T08:00:00Z'), '2026-12-09');
+  assert.equal(taseChangeDate({ src: 'bizportal' }, 0, 240, undefined, '2026-12-10T08:00:00Z'), null);
+  assert.equal(isTodayChange(null, new Date('2026-12-10T10:00:00Z')), false);
+  // a short-range fund and a plan paper get the day too
+  const s0 = dayState();
+  s0.finance.shortTerm = { items: [{ label: 'k', sid: '5139324', value: 1000, units: 10, price: 100 }] };
+  s0.finance.plan = { investments: { items: [{ ticker: 'QQQ' }] } };
+  const P3 = quotes('2026-12-10T08:30:00Z', '2026-12-09T21:00:00Z', '2026-12-10');
+  P3.tase['5139324'] = { price: 100.5, changePct: 0.5, src: 'maya', asOf: '2026-12-09' };
+  const s = applyPrices(s0, P3).state;
+  assert.equal(s.finance.shortTerm.items[0].changeDate, '2026-12-09');
+  assert.equal(s.finance.watchPrices.QQQ.changeDate, '2026-12-09');
 });

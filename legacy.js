@@ -31,6 +31,15 @@
     });
     return {value:val, cost:cost, gain:val-cost, gainPct: cost? (val/cost-1)*100 : null, dailyPct: dw? dp/dw : null};
   }
+  // The daily change of a paper, only when it belongs to today in Israel (changeDate from prices.js).
+  // At 00:00 Israel time every paper goes back to "—" until its own market trades again.
+  function dayChg(x){
+    var D = window.__DASH__;
+    return (x && x.changePct!=null && D.isTodayChange && D.isTodayChange(x.changeDate)) ? x.changePct : null;
+  }
+  function todayOnly(list){
+    return (list||[]).map(function(x){ var y = {}; for(var k in x){ y[k] = x[k]; } y.changePct = dayChg(x); return y; });
+  }
   function gainLineHTML(g){
     if(g.gainPct==null) return '';
     var up = g.gain>=0;
@@ -58,10 +67,11 @@
     return shortTotal(f) + mediumTotal(f) + longTotal(f);
   }
   function fmtPrice(h){
-    if(h.price==null || h.changePct==null){ return 'אין מחיר זמין כרגע'; }
-    var chgClass = h.changePct>=0?'up':'down';
-    var chgSign = h.changePct>=0?'+':'';
-    return 'מחיר: $'+h.price.toFixed(2)+' <span class="chg '+chgClass+'">('+chgSign+h.changePct.toFixed(2)+'%)</span>';
+    var c = dayChg(h);
+    if(h.price==null || c==null){ return 'אין מחיר זמין כרגע'; }
+    var chgClass = c>=0?'up':'down';
+    var chgSign = c>=0?'+':'';
+    return 'מחיר: $'+h.price.toFixed(2)+' <span class="chg '+chgClass+'">('+chgSign+c.toFixed(2)+'%)</span>';
   }
 
   /* ---------- FINANCE TILES (Phase 2 redesign) ---------- */
@@ -88,7 +98,8 @@
   function ibkrWeightedChangePct(ibkr){
     var wsum = 0, psum = 0;
     ibkr.holdings.forEach(function(h){
-      if(h.changePct != null){ wsum += h.pct; psum += h.pct * h.changePct; }
+      var c = dayChg(h);
+      if(c != null){ wsum += h.pct; psum += h.pct * c; }
     });
     if(wsum === 0) return null;
     return psum / wsum;
@@ -103,12 +114,12 @@
     var color = FIN_TILE_COLORS.bank;
     var html = '<div class="fin-tile">';
     html += '<div class="fin-tile-top">'+finTileBadge(color,'טווח בינוני')+'</div>';
-    var bg = gainAgg(b.securitiesBreakdown, 'value');
+    var bg = gainAgg(todayOnly(b.securitiesBreakdown), 'value');
     html += '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;"><div><div class="fin-tile-title">ניירות ערך בישראל — אוצר החייל</div><div class="fin-tile-value num">'+fmt(b.securities)+'</div>'+gainLineHTML(bg)+'</div>'+finReturnBlockHTML(bg.gainPct, bg.dailyPct)+'</div>';
     html += '<div class="fin-ibkr-holdings">';
     b.securitiesBreakdown.forEach(function(x){
       html += '<div class="fin-holding-row">';
-      html += '<div class="fin-holding-top"><span class="nm">'+esc(x.label)+'</span>'+finReturnBlockHTML(x.gainPct, x.changePct)+'</div>';
+      html += '<div class="fin-holding-top"><span class="nm">'+esc(x.label)+'</span>'+finReturnBlockHTML(x.gainPct, dayChg(x))+'</div>';
       html += '<div class="bar-track"><div class="bar-fill" style="width:'+x.pct+'%;background:'+color+';"></div></div>';
       html += '<div class="fin-holding-vals"><span>'+x.pct.toFixed(2)+'% מהתיק · '+fmt(x.value)+'</span><span>'+(x.price!=null?('₪'+x.price.toFixed(2)):'אין מחיר זמין')+'</span></div>';
       if(x.units!=null){ html += '<div class="fin-holding-vals"><span>'+x.units.toFixed(2)+' יח׳</span><span></span></div>'; }
@@ -126,14 +137,14 @@
 
   function tileIbkr(ibkr){
     var color = 'var(--accent)';
-    var ig = gainAgg(ibkr.holdings, 'valueIls');
+    var ig = gainAgg(todayOnly(ibkr.holdings), 'valueIls');
     var html = '<div class="fin-tile">';
     html += '<div class="fin-tile-top">'+finTileBadge(color,'טווח בינוני')+'</div>';
     html += '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;"><div><div class="fin-tile-title">ניירות ערך בחו״ל — אוצר החייל</div><div class="fin-tile-value num">'+fmt(ibkr.totalIls)+' <span style="font-size:14px;color:var(--text-muted);">· '+fmtUsd(ibkr.totalUsd)+'</span></div>'+gainLineHTML(ig)+'</div>'+finReturnBlockHTML(ig.gainPct, ig.dailyPct)+'</div>';
     html += '<div class="fin-ibkr-holdings">';
     ibkr.holdings.forEach(function(h){
       html += '<div class="fin-holding-row">';
-      html += '<div class="fin-holding-top"><span class="nm"><b style="color:var(--text);font-family:\'Heebo\',sans-serif;">'+esc(h.ticker)+'</b> — '+esc(h.name)+'</span>'+finReturnBlockHTML(h.gainPct, h.changePct)+'</div>';
+      html += '<div class="fin-holding-top"><span class="nm"><b style="color:var(--text);font-family:\'Heebo\',sans-serif;">'+esc(h.ticker)+'</b> — '+esc(h.name)+'</span>'+finReturnBlockHTML(h.gainPct, dayChg(h))+'</div>';
       html += '<div class="bar-track"><div class="bar-fill" style="width:'+h.pct+'%;background:'+color+';"></div></div>';
       html += '<div class="fin-holding-vals"><span>'+h.pct.toFixed(2)+'% מהתיק · '+fmt(h.valueIls)+'</span><span>'+(h.price!=null?('$'+h.price.toFixed(2)):'אין מחיר זמין')+'</span></div>';
       if(h.shares!=null){ html += '<div class="fin-holding-vals"><span>'+(Math.round(h.shares*100)/100)+' יח׳</span><span></span></div>'; }
@@ -974,10 +985,10 @@
 
     // securities (Israel + abroad) as one list
     var hold = (bank.securitiesBreakdown||[]).map(function(x){
-      return {name:x.label, short:x.short, tk:null, v:x.value||0, gain:x.gainPct, day:x.changePct, where:'ישראל',
+      return {name:x.label, short:x.short, tk:null, v:x.value||0, gain:x.gainPct, day:dayChg(x), where:'ישראל',
               cur:'', price:x.price, avg:avgCostOf(null, x.price, x.gainPct)};
     }).concat((ib.holdings||[]).map(function(h){
-      return {name:h.name, tk:h.ticker, v:h.valueIls||0, gain:h.gainPct, day:h.changePct, where:'חו״ל',
+      return {name:h.name, tk:h.ticker, v:h.valueIls||0, gain:h.gainPct, day:dayChg(h), where:'חו״ל',
               cur:'$', price:h.price, avg:avgCostOf(h.costBasis, h.price, h.gainPct)};
     }));
     var secV = hold.reduce(function(a,h){ return a+h.v; }, 0);
@@ -1029,8 +1040,8 @@
     // ===== Row 2 (left): short range (money-market fund, Israeli bonds)
     var st = f.shortTerm || {}, stItems = st.items || [];
     var stV = stItems.reduce(function(a,x){ return a+(x.value||0); }, 0) || shortV;
-    var stG = gainAgg(stItems.map(function(x){ return {v:x.value||0, gainPct:x.gainPct, changePct:x.changePct}; }), 'v');
-    var stDayIls = stItems.reduce(function(a,x){ var v=x.value||0; return a + (x.changePct!=null ? v - v/(1+x.changePct/100) : 0); }, 0);
+    var stG = gainAgg(stItems.map(function(x){ return {v:x.value||0, gainPct:x.gainPct, changePct:dayChg(x)}; }), 'v');
+    var stDayIls = stItems.reduce(function(a,x){ var v=x.value||0, c=dayChg(x); return a + (c!=null ? v - v/(1+c/100) : 0); }, 0);
     var stHasGain = stItems.some(function(x){ return x.gainPct!=null; });
     // same columns as the securities table; weight is the share of the short range, as a percent only (no bar)
     var stRows = stItems.slice().sort(function(a,b){ return (b.value||0)-(a.value||0); }).map(function(x){
@@ -1038,7 +1049,7 @@
       var sh = {cur:'', price:x.price, avg:avgCostOf(null, x.price, x.gainPct)};
       return '<tr><td class="fb-h-name"><b>'+esc(x.label||'')+'</b><span>'+(x.units!=null?Number(x.units).toLocaleString('en-US')+' יח׳':'ישראל')+'</span></td>'
         + '<td class="fb-h-pct"><span dir="ltr">'+w.toFixed(0)+'%</span></td>'
-        + '<td class="fb-h-v">'+fmtK(x.value||0)+'</td><td class="fb-h-avg">'+avgCostHTML(sh)+'</td><td class="fb-h-p">'+pctHTML(x.gainPct,1)+'</td><td class="fb-h-p">'+signedK(gainIlsOf(x.value||0, x.gainPct))+'</td><td class="fb-h-p fb-dim">'+pctHTML(x.changePct)+'</td></tr>';
+        + '<td class="fb-h-v">'+fmtK(x.value||0)+'</td><td class="fb-h-avg">'+avgCostHTML(sh)+'</td><td class="fb-h-p">'+pctHTML(x.gainPct,1)+'</td><td class="fb-h-p">'+signedK(gainIlsOf(x.value||0, x.gainPct))+'</td><td class="fb-h-p fb-dim">'+pctHTML(dayChg(x))+'</td></tr>';
     }).join('');
     html += fbTile('fb-span6 fb-short-first', 'טווח קצר · כספית ואג״ח ישראלי',
         '<div class="fb-sec-top"><div class="fb-sec-n"><span class="fb-money" dir="ltr">₪'+Math.round(shortV).toLocaleString('en-US')+'</span></div>'
@@ -3420,6 +3431,13 @@
 
   window.__DASH__.onRemoteState(function(next){ STATE = next; render(); });
   window.addEventListener('hashchange', function(){ render(); window.scrollTo(0,0); });
+  // The daily change resets at 00:00 Israel time: an app left open overnight redraws when it comes back.
+  var renderDay = window.__DASH__.israelDay ? window.__DASH__.israelDay() : '';
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState !== 'visible' || !window.__DASH__.israelDay) return;
+    var d = window.__DASH__.israelDay();
+    if(d !== renderDay){ renderDay = d; render(); }
+  });
   // One-time cleanup on load: drop workout log entries older than the 14-day
   // graph window. Only triggers a save/republish when something was actually
   // pruned, so a normal load with nothing stale doesn't cause an extra publish.

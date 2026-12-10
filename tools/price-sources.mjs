@@ -52,7 +52,25 @@ export function mayaQuote(j) {
   const price = deepFind(j, PRICE_KEYS);
   if (!(price > 0)) throw new Error('maya: no price');
   const ch = deepFind(j, CHANGE_KEYS);
-  return { price, changePct: isNaN(ch) ? null : round(ch, 2), src: 'maya' };
+  const q = { price, changePct: isNaN(ch) ? null : round(ch, 2), src: 'maya' };
+  // The day the price and the daily change belong to ("ratesAsOf": "2026-12-09", or yields.dueDate).
+  const asOf = mayaDate(j);
+  if (asOf) q.asOf = asOf;
+  return q;
+}
+function mayaDate(j) {
+  const want = new Set(['ratesasof', 'duedate']);
+  const stack = [j];
+  while (stack.length) {
+    const o = stack.shift();
+    if (!o || typeof o !== 'object') continue;
+    for (const [k, v] of Object.entries(o)) {
+      const m = want.has(k.toLowerCase()) && typeof v === 'string' && /^(\d{4}-\d{2}-\d{2})/.exec(v);
+      if (m) return m[1];
+    }
+    for (const v of Object.values(o)) if (v && typeof v === 'object') stack.push(v);
+  }
+  return null;
 }
 
 // Fund pages (funder.co.il, bizportal) embed the numbers as JSON in the HTML. Find a price that sits

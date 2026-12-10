@@ -37,7 +37,9 @@ async function stooq(ticker) {
   const h = head.split(','), v = row.split(',');
   const close = Number(v[h.indexOf('Close')]), prev = Number(v[h.indexOf('Prev')] || NaN);
   if (!(close > 0)) throw new Error('stooq: no price');
-  return { price: round(close), changePct: prev > 0 ? round((close / prev - 1) * 100, 2) : null, time: new Date().toISOString(), src: 'stooq' };
+  const date = v[h.indexOf('Date')];   // the trade day, so the app knows whose daily change this is
+  return { price: round(close), changePct: prev > 0 ? round((close / prev - 1) * 100, 2) : null, time: new Date().toISOString(),
+    ...(/^\d{4}-\d{2}-\d{2}$/.test(date) ? { asOf: date } : {}), src: 'stooq' };
 }
 // --- TASE funds by security number: several sources, first one that answers wins ---
 // Mutual funds (קרנות נאמנות) have one price a day (NAV), published in the evening.

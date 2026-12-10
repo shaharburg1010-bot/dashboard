@@ -14,6 +14,38 @@ const r2 = (x) => Math.round(x * 100) / 100;
 export function ilDate(d) {
   return new Date(d).toLocaleDateString('en-GB', { timeZone: 'Asia/Jerusalem' }).replace(/\//g, '.');
 }
+
+// ---- "Daily" means today (Shahar, 10.12.2026) ----
+// Every fresh quote stores changeDate: the trading day (YYYY-MM-DD) its changePct belongs to. The screen
+// shows the daily change only when that day is today in Israel, so at 00:00 Israel time every paper goes
+// back to "—" until its own market trades again: Israeli papers after the TASE opens, US papers after
+// Wall Street opens. No holiday calendar: a market that is closed simply gives no quote dated today.
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+export function dayIn(d, timeZone) {
+  const t = new Date(d);
+  return isNaN(t) ? null : t.toLocaleDateString('en-CA', { timeZone });   // en-CA → 2026-12-10
+}
+export const israelDay = (now = new Date()) => dayIn(now, 'Asia/Jerusalem');
+export function isTodayChange(changeDate, now = new Date()) {
+  return !!changeDate && changeDate === israelDay(now);
+}
+// US quote: the date of the last regular-session trade in New York (Yahoo keeps yesterday's time before
+// the open and the 16:00 close time after hours). Stooq without a trade date: unknown.
+export function usChangeDate(q) {
+  if (!q) return null;
+  if (q.asOf && ISO_DAY.test(q.asOf)) return q.asOf;
+  if (q.src === 'stooq' || !q.time) return null;
+  return dayIn(q.time, 'America/New_York');
+}
+// TASE quote: the date the source gives (TheMarker, Maya); Yahoo's own trade time; otherwise a price that
+// moved since the last update was traded today, and an unchanged price keeps the day it had.
+export function taseChangeDate(q, prevPrice, newPrice, prevDate, updatedAt) {
+  if (!q) return prevDate || null;
+  if (q.asOf && ISO_DAY.test(q.asOf)) return q.asOf;
+  if (q.src === 'yahoo' && q.time) return dayIn(q.time, 'Asia/Jerusalem');
+  if (prevPrice > 0 && newPrice !== prevPrice) return israelDay(updatedAt);
+  return prevDate || null;
+}
 // Israeli funds in the bank list don't carry their security number yet: recognise them by name.
 function taseId(x) {
   if (x.sid) return x.sid;
@@ -70,7 +102,7 @@ export function applyPrices(state, p) {
     if (!fresh) missing.push(h.ticker);
     if (!fresh && fx === ib.fxUsdIls) continue;            // nothing new for this one
     if (h.costIls == null && h.valueIls && h.gainPct != null) h.costIls = r2(h.valueIls / (1 + h.gainPct / 100));
-    if (fresh) { h.price = q.price; h.changePct = q.changePct; h.priceAsOf = day; usFresh = true; }
+    if (fresh) { h.price = q.price; h.changePct = q.changePct; h.changeDate = usChangeDate(q); h.priceAsOf = day; usFresh = true; }
     h.valueUsd = r2((h.shares || 0) * h.price);
     h.valueIls = r2(h.valueUsd * fx);
     // "since purchase" abroad is in dollars (price vs the nominal cost the bank shows), like the strategy rules
@@ -100,6 +132,7 @@ export function applyPrices(state, p) {
     if (x.price > 0 && Math.abs(price / x.price - 1) > 0.15) { missing.push(x.label || id); continue; }
     if (x.costIls == null && x.value && x.gainPct != null) x.costIls = r2(x.value / (1 + x.gainPct / 100));
     const k = ref > 0 && x.units > 0 && x.value ? x.value / (x.units * ref) : (x.price > 0 ? 1 : 0.01);
+    x.changeDate = taseChangeDate(q, x.price, r2(price), x.changeDate, p.updatedAt);
     x.price = r2(price); x.changePct = q.changePct; x.priceAsOf = day; taseFresh = true;
     if (x.units > 0) x.value = r2(x.units * price * k);
     if (x.costIls) x.gainPct = r2((x.value / x.costIls - 1) * 100);
@@ -116,6 +149,7 @@ export function applyPrices(state, p) {
     const price = sameScale(q.price, ref);
     if (ref > 0 && Math.abs(price / ref - 1) > 0.15) { missing.push(x.label || id); continue; }
     const k = ref > 0 && x.units > 0 && x.value ? x.value / (x.units * ref) : 0.01;
+    x.changeDate = taseChangeDate(q, x.price, r2(price), x.changeDate, p.updatedAt);
     x.price = r2(price); x.changePct = q.changePct; x.priceAsOf = day; taseFresh = true;
     if (x.units > 0) x.value = r2(x.units * price * k);
     if (x.costIls) x.gainPct = r2((x.value / x.costIls - 1) * 100);
@@ -135,7 +169,9 @@ export function applyPrices(state, p) {
       if (!(q && q.price > 0)) { if (prev) watch[id] = prev; continue; }
       const price = k === 'tase' && prev && prev.price > 0 ? sameScale(q.price, prev.price) : q.price;
       if (k === 'tase' && prev && prev.price > 0 && Math.abs(price / prev.price - 1) > 0.15) { watch[id] = prev; continue; }
-      watch[id] = { price: Math.round(price * 1e4) / 1e4, changePct: q.changePct == null ? null : q.changePct, priceAsOf: day };
+      const wp = Math.round(price * 1e4) / 1e4;
+      const changeDate = k === 'us' ? usChangeDate(q) : taseChangeDate(q, prev && prev.price, wp, prev && prev.changeDate, p.updatedAt);
+      watch[id] = { price: wp, changePct: q.changePct == null ? null : q.changePct, changeDate, priceAsOf: day };
     }
     if (JSON.stringify(watch) !== JSON.stringify(watchOld)) { s.finance.watchPrices = watch; any = true; }
   }
