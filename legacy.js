@@ -22,14 +22,16 @@
   }
   // Since-purchase totals: cost is backed out of each holding's current value
   // and its gainPct (costBasis-based), so it stays right as daily prices move.
+  // Today: dailyIls is the shekel move of the papers that traded today, dailyPct is that move over the
+  // whole portfolio's value at the start of the day (dayMove in prices.js, Shahar 11.12.2026).
   function gainAgg(items, valKey){
-    var val=0, cost=0, dw=0, dp=0;
+    var val=0, cost=0;
     (items||[]).forEach(function(x){
       var v = x[valKey]||0; val += v;
       cost += (x.gainPct!=null) ? v/(1+x.gainPct/100) : v;
-      if(x.changePct!=null){ dw += v; dp += v*x.changePct; }
     });
-    return {value:val, cost:cost, gain:val-cost, gainPct: cost? (val/cost-1)*100 : null, dailyPct: dw? dp/dw : null};
+    var day = window.__DASH__.dayMove((items||[]).map(function(x){ return {v:x[valKey]||0, changePct:x.changePct}; }));
+    return {value:val, cost:cost, gain:val-cost, gainPct: cost? (val/cost-1)*100 : null, dailyIls: day.ils, dailyPct: day.pct};
   }
   // The daily change of a paper, only when it belongs to today in Israel (changeDate from prices.js).
   // At 00:00 Israel time every paper goes back to "—" until its own market trades again.
@@ -93,16 +95,6 @@
 
   function finTileBadge(color, label){
     return '<span class="fin-tile-badge" style="border:1px solid '+color+';color:'+color+';"><span class="dot" style="background:'+color+';"></span>'+esc(label)+'</span>';
-  }
-
-  function ibkrWeightedChangePct(ibkr){
-    var wsum = 0, psum = 0;
-    ibkr.holdings.forEach(function(h){
-      var c = dayChg(h);
-      if(c != null){ wsum += h.pct; psum += h.pct * c; }
-    });
-    if(wsum === 0) return null;
-    return psum / wsum;
   }
 
   function finSubRow(label, pct, value, color){
@@ -1031,7 +1023,7 @@
       + '<div class="fb-hero-foot"><span>שווי נקי משוער (כולל נדל״ן, פחות הלוואות)</span>'+fmtK(netWorth)+'</div>');
     // ===== Row 2 (right): medium range = all securities at the bank
     var ilV = (bank.securitiesBreakdown||[]).reduce(function(a,x){ return a+(x.value||0); }, 0);
-    var dayIls = hold.reduce(function(a,h){ return a + (h.day!=null ? h.v - h.v/(1+h.day/100) : 0); }, 0);
+    var dayIls = g.dailyIls;
     html += fbTile('fb-span6', 'טווח בינוני · ני״ע באוצר החייל',
         '<div class="fb-sec-top"><div class="fb-sec-n"><span class="fb-money" dir="ltr">₪'+Math.round(secV).toLocaleString('en-US')+'</span></div>'
       + '<div class="fb-sec-stats"><div><div class="fb-kpi-sub">מאז קנייה</div>'+amtHTML(g.gain)+pctHTML(g.gainPct)+'</div><div><div class="fb-kpi-sub">היום</div>'+amtHTML(dayIls)+pctHTML(g.dailyPct)+'</div></div></div>'
@@ -1041,7 +1033,7 @@
     var st = f.shortTerm || {}, stItems = st.items || [];
     var stV = stItems.reduce(function(a,x){ return a+(x.value||0); }, 0) || shortV;
     var stG = gainAgg(stItems.map(function(x){ return {v:x.value||0, gainPct:x.gainPct, changePct:dayChg(x)}; }), 'v');
-    var stDayIls = stItems.reduce(function(a,x){ var v=x.value||0, c=dayChg(x); return a + (c!=null ? v - v/(1+c/100) : 0); }, 0);
+    var stDayIls = stG.dailyIls;
     var stHasGain = stItems.some(function(x){ return x.gainPct!=null; });
     // same columns as the securities table; weight is the share of the short range, as a percent only (no bar)
     var stRows = stItems.slice().sort(function(a,b){ return (b.value||0)-(a.value||0); }).map(function(x){

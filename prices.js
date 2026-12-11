@@ -29,6 +29,20 @@ export const israelDay = (now = new Date()) => dayIn(now, 'Asia/Jerusalem');
 export function isTodayChange(changeDate, now = new Date()) {
   return !!changeDate && changeDate === israelDay(now);
 }
+// Today's move of a whole portfolio (Shahar, 11.12.2026). items: [{v: value now, changePct: today's % or null}].
+// ils = today's shekel change of the papers that traded today; pct = that change over the value of the WHOLE
+// portfolio at the start of the day (papers that did not trade yet count too, at an unchanged value).
+// Nothing traded yet: ₪0 and 0%.
+export function dayMove(items) {
+  let total = 0, ils = 0;
+  for (const x of items || []) {
+    const v = Number(x && x.v) || 0;
+    total += v;
+    if (x && x.changePct != null && isFinite(x.changePct)) ils += v - v / (1 + x.changePct / 100);
+  }
+  const start = total - ils;
+  return { ils, pct: start ? (ils / start) * 100 : null };
+}
 // US quote: the date of the last regular-session trade in New York (Yahoo keeps yesterday's time before
 // the open and the 16:00 close time after hours). Stooq without a trade date: unknown.
 export function usChangeDate(q) {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyPrices, sameScale, isTodayChange, usChangeDate, taseChangeDate } from '../prices.js';
+import { applyPrices, sameScale, isTodayChange, usChangeDate, taseChangeDate, dayMove } from '../prices.js';
 
 const state = () => ({ finance: { shortMedium: {
   ibkr: { fxUsdIls: 3.112, holdings: [
@@ -215,4 +215,23 @@ test('daily: trade day of a quote without a date', () => {
   const s = applyPrices(s0, P3).state;
   assert.equal(s.finance.shortTerm.items[0].changeDate, '2026-12-09');
   assert.equal(s.finance.watchPrices.QQQ.changeDate, '2026-12-09');
+});
+
+// ---- today's % of a whole portfolio (Shahar, 11.12.2026) ----
+// The % is today's shekel move over the value of the WHOLE portfolio at the start of the day,
+// not an average of only the papers that traded today.
+test('day move: one paper -2% inside a bigger portfolio moves the portfolio by its share only', () => {
+  // ₪16,400 paper down 2% in a ₪126,000 portfolio (the rest did not trade yet)
+  const m = dayMove([{ v: 16400, changePct: -2 }, { v: 109600, changePct: null }]);
+  assert.ok(Math.abs(m.ils - (16400 - 16400 / 0.98)) < 1e-9);            // ≈ −₪334.69
+  assert.equal(m.pct.toFixed(2), '-0.26');
+  assert.ok(Math.abs(m.pct - m.ils / (126000 - m.ils) * 100) < 1e-12);
+});
+
+test('day move: nothing traded yet → ₪0 and 0%; all traded → the weighted move; empty → no %', () => {
+  assert.deepEqual(dayMove([{ v: 100, changePct: null }, { v: 50 }]), { ils: 0, pct: 0 });
+  const all = dayMove([{ v: 102, changePct: 2 }, { v: 99, changePct: -1 }]);   // start 100 + 100, now 201
+  assert.ok(Math.abs(all.ils - 1) < 1e-9); assert.ok(Math.abs(all.pct - 0.5) < 1e-9);
+  assert.deepEqual(dayMove([]), { ils: 0, pct: null });
+  assert.deepEqual(dayMove(null), { ils: 0, pct: null });
 });

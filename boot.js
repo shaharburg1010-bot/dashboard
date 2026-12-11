@@ -7,7 +7,7 @@ import { SECTION_IDS, SECTION_NAMES, sectionOfOp, mergeDocs, pickSection } from 
 import { makeMemDrive, sectionStore } from './memdrive.js';
 import { FOLDERS, INBOX_FOLDERS, SNAPSHOT_FOLDER, SNAPSHOT_NAME, PRICES_URL, SERVER_URL } from './config.js';
 import { makeServerDrive, seedServer } from './serverdrive.js';
-import { applyPrices, isTodayChange, israelDay } from './prices.js';
+import { applyPrices, isTodayChange, israelDay, dayMove } from './prices.js';
 import { INBOX_MARK, applyChanges, parseLoose } from './inbox.js';
 import { PORTFOLIO_NAME, extractPortfolio, portfolioChanges, blockFromState } from './portfolio.js';
 import { toState, diff } from './model.js';
@@ -68,7 +68,7 @@ window.__DASH__ = {
   initialState: () => clone(lastState),
   sortieStats, toIsoDate, prunePast, keepFrom, dayPeriodName,   // גיחות page (sorties.js)
   content,   // lists read from the data, not code (content.js)
-  isTodayChange, israelDay,   // finance page: the daily change shows only on its own trading day (prices.js)
+  isTodayChange, israelDay, dayMove,   // finance page: the daily change shows only on its own trading day; today's move of a whole portfolio (prices.js)
   plants: { PLANT_GROUPS, PLANT_ROWS, WEEKDAYS, plantList, plantPhoto, plantStatus, dueToday, recordWatering, removeWatering, plantDates },   // צמחים page (plants.js)
   // Called by the screens after every change (instead of republishing the page).
   save(state) {
