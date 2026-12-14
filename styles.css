@@ -821,6 +821,12 @@
   .dz-pill .dz-ed{display:inline-block;min-width:1.6em;margin:-2px -4px;padding:1px 4px;text-align:center;}
   .dz-pill .dz-ed:focus{color:var(--text);}
   .exw-v{display:inline-block;min-width:42px;text-align:left;font-family:'Heebo',sans-serif;}
+  /* second weight + note (exAltHTML in legacy.js) */
+  table.ex td.exw .ex-alt-add{display:none;margin-top:4px;padding:2px 8px;font-size:12.5px;border:1px dashed var(--border);border-radius:8px;background:transparent;color:var(--text-muted);font-family:'Rubik',sans-serif;cursor:pointer;}
+  table.ex td.exw.alt-open .ex-alt-add:not([hidden]){display:block;}
+  table.ex td.exw .ex-alt[hidden]{display:none;}
+  table.ex td.exw .ex-alt{display:block;margin-top:4px;padding-top:4px;border-top:1px dashed var(--border);font-size:14px;}
+  table.ex td.exw .ex-alt-note{display:block;font-size:12.5px;color:var(--text-muted);font-family:'Rubik',sans-serif;white-space:normal;max-width:150px;margin-right:auto;min-height:1.2em;}
   .dz-mini .inline-edit{margin:-2px 0;}
 
   /* ---------- גיחות ---------- */

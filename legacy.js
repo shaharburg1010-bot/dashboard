@@ -617,6 +617,19 @@
     scheduleSave();
   }
 
+  /* Optional second weight + note per exercise, for when it is done on another machine or with dumbbells
+     (e.g. 12.5 · "dumbbell on the preacher bench"). Stored on the exercise as altWeight (number) and altNote (text).
+     Empty: nothing is shown; the "+ משקל נוסף" button appears only while the main weight is being edited. */
+  function exAltHTML(dayId, exi, ex){
+    var has = ex.altWeight!=null || !!ex.altNote;
+    var attrs = ' data-day="'+dayId+'" data-ex="'+exi+'"';
+    return '<button type="button" class="ex-alt-add"'+attrs+(has?' hidden':'')+'>+ משקל נוסף</button>'
+      + '<span class="ex-alt"'+(has?'':' hidden')+'>'
+      +   '<span class="inline-edit exw-v ex-alt-w" contenteditable="plaintext-only" inputmode="decimal" dir="ltr" spellcheck="false" data-inline="altw"'+attrs+' data-ph="ק״ג">'+(ex.altWeight!=null?ex.altWeight:'')+'</span>'+(ex.altWeight!=null?' ק״ג':'')
+      +   '<span class="inline-edit ex-alt-note" contenteditable="plaintext-only" dir="rtl" spellcheck="false" data-inline="altnote"'+attrs+' data-ph="איפה / איך">'+esc(ex.altNote||'')+'</span>'
+      + '</span>';
+  }
+
   function addWorkoutDay(name){
     if(!STATE.sports.days) STATE.sports.days = [];
     STATE.sports.days.push({id:'day_'+Date.now()+'_'+Math.floor(Math.random()*1000), name:name, lastDone:null, exercises:[]});
@@ -1472,12 +1485,13 @@
               + '<button type="button" class="del-ex-btn" data-action="delex" data-day="'+d.id+'" data-ex="'+exi+'" title="מחק תרגיל">✕</button></td>';
         html += '<td class="exw" data-wcell="'+key+'">';
         if(ex.noWeight){
-          html += '<span style="color:var(--text-muted);font-family:\'Rubik\',sans-serif;">ללא משקל</span>';
+          html += '<span class="exw-none" tabindex="0" style="color:var(--text-muted);font-family:\'Rubik\',sans-serif;">ללא משקל</span>';
         } else {
           // Click the number to edit it (no separate button).
           html += '<span class="inline-edit exw-v" contenteditable="plaintext-only" inputmode="decimal" dir="ltr" spellcheck="false" data-inline="exw" data-day="'+d.id+'" data-ex="'+exi+'" data-ph="לא נרשם">'+(ex.lastWeight!=null?ex.lastWeight:'')+'</span>'+(ex.lastWeight!=null?' ק״ג':'')
                 + '<span class="lastdate">'+(ex.lastDate?ex.lastDate:'')+'</span>';
         }
+        html += exAltHTML(d.id, exi, ex);
         html += '</td>';
         html += '<td class="exyt"><a class="yt-link" href="'+ex.yt+'" target="_blank" rel="noopener">▶</a></td>';
         html += '</tr>';
@@ -2800,6 +2814,24 @@
           }
           scheduleSave();
         });
+      } else if(kind === 'altw' || kind === 'altnote'){
+        // Second weight / its note. Clearing the text removes it; when both are empty the row disappears.
+        bindInlineEdit(el, true, function(v){
+          var ad = STATE.sports.days.find(function(x){return x.id===el.getAttribute('data-day');});
+          var ax = ad && ad.exercises[parseInt(el.getAttribute('data-ex'),10)];
+          if(!ax) return;
+          if(kind === 'altw'){
+            if(!v){ delete ax.altWeight; }
+            else {
+              var an = parseFloat(String(v).replace(',', '.'));
+              if(isNaN(an) || an < 0){ render(); return; }
+              ax.altWeight = an;
+            }
+          } else {
+            if(v) ax.altNote = v; else delete ax.altNote;
+          }
+          scheduleSave();
+        });
       } else if(kind === 'exname' || kind === 'exsr'){
         bindInlineEdit(el, kind === 'exsr', function(v){
           var d = STATE.sports.days.find(function(x){return x.id===el.getAttribute('data-day');});
@@ -3226,6 +3258,25 @@
       btn.addEventListener('click', doAddEx);
       [nameInp, srInp].forEach(function(inp){
         inp.addEventListener('keydown', function(e){ if(e.key==='Enter'){ doAddEx(); } });
+      });
+    });
+    // "+ משקל נוסף": shown only while the exercise's main weight (or "ללא משקל") has focus.
+    document.querySelectorAll('td.exw').forEach(function(cell){
+      var add = cell.querySelector('.ex-alt-add');
+      var main = cell.querySelector('[data-inline="exw"], .exw-none');
+      if(!add || !main || add.hidden) return;
+      var hideT = null;
+      main.addEventListener('focus', function(){ clearTimeout(hideT); cell.classList.add('alt-open'); });
+      main.addEventListener('blur', function(){ hideT = setTimeout(function(){ cell.classList.remove('alt-open'); }, 400); });
+      // Keep focus on the number while pressing the button, so the button doesn't vanish under the finger.
+      add.addEventListener('mousedown', function(e){ e.preventDefault(); });
+      add.addEventListener('click', function(){
+        clearTimeout(hideT);
+        cell.classList.remove('alt-open');
+        add.remove();
+        var row = cell.querySelector('.ex-alt');
+        row.hidden = false;
+        row.querySelector('.ex-alt-w').focus();
       });
     });
     document.querySelectorAll('.edit-w-btn[data-action="editw"]').forEach(function(btn){
