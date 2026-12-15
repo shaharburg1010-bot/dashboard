@@ -2,16 +2,38 @@
 // Stored as one field, STATE.army.sorties (section 'army' = צבא, see sections.js — no new collection).
 // Until 20.11.2026 it was STATE.sorties (section 'tasks'); boot.js moves it once the server knows 'army'.
 // Shape:
-//   { goals: { flights, night, sim },
+//   { goals: { flights, night, sim, days },
 //     days: [ { id, date: 'YYYY-MM-DD', copilot, captain, mm1, mm2, note,
-//               flights: [ { kind: 'day' | 'night' | 'sim', quals } ],
+//               standby?: 'short' | 'long',
+//               flights: [ { kind: 'day' | 'night' | 'sim', quals, takeoff?: 'HH:MM' } ],
 //               period? } ] }   period: optional name ('2.26') when a day counts in another period than its date
 //                               (e.g. late-June days that belong to 2.26)
 // Every text field is free text and optional. 'sim' (מאמן) is counted on its own, not as a sortie.
 // Goals are per half-year period (January-June, July-December), named like '2.26'.
 // The "last sortie / last night" dates look at all days.
 export const SORTIE_KINDS = ['day', 'night', 'sim'];
-export const SORTIE_GOALS = { flights: 27, night: 8, sim: 8 };
+export const SORTIE_GOALS = { flights: 27, night: 8, sim: 8, days: 45 };
+
+// Field card ("כרטיס שדה") credit days, a goal of its own next to the sorties (Shahar, 15.12.2026).
+// Each date counts once, at the most its activities are worth (days, not sorties):
+// sim 1, day sortie 1, night sortie 1 (2 when it takes off at 22:00 or later, or after midnight before 06:00),
+// short standby 2, long standby (120) 2. Several entries on the same date still count once.
+export const STANDBY_KINDS = ['short', 'long'];
+export const normTime = (t) => {
+  const m = String(t || '').trim().match(/^(\d{1,2})[:.](\d{2})$/);
+  if (!m || +m[1] > 23 || +m[2] > 59) return null;
+  return String(+m[1]).padStart(2, '0') + ':' + m[2];
+};
+export const lateTakeoff = (t) => { const v = normTime(t); return !!v && (v >= '22:00' || v < '06:00'); };
+export function dayCredit(d) {
+  let c = 0;
+  if (d && STANDBY_KINDS.includes(d.standby)) c = 2;
+  for (const f of (d && d.flights) || []) {
+    const k = SORTIE_KINDS.includes(f && f.kind) ? f.kind : 'day';
+    c = Math.max(c, k === 'night' && lateTakeoff(f.takeoff) ? 2 : 1);
+  }
+  return c;
+}
 
 const DAY_MS = 864e5;
 function isoDay(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -54,10 +76,15 @@ export function sortieStats(sorties, today, back) {
   const goals = Object.assign({}, SORTIE_GOALS, s.goals || {});
   const t = isoDay(today || new Date());
   const period = sortiePeriod(today, back);
-  const out = { day: 0, night: 0, sim: 0, flights: 0, goals, period, lastFlight: null, lastNight: null, lastSim: null };
+  const out = { day: 0, night: 0, sim: 0, flights: 0, credit: 0, standby: 0, goals, period, lastFlight: null, lastNight: null, lastSim: null };
+  const byDate = {};
   for (const d of s.days || []) {
     if (!validIso(d.date)) continue;
     const inPeriod = dayPeriodName(d) === period.name;
+    if (inPeriod) {
+      byDate[d.date] = Math.max(byDate[d.date] || 0, dayCredit(d));
+      if (STANDBY_KINDS.includes(d.standby)) out.standby++;
+    }
     for (const f of d.flights || []) {
       const k = SORTIE_KINDS.includes(f && f.kind) ? f.kind : 'day';
       if (inPeriod) out[k]++;
@@ -67,6 +94,7 @@ export function sortieStats(sorties, today, back) {
     }
   }
   out.flights = out.day + out.night;
+  out.credit = Object.values(byDate).reduce((a, b) => a + b, 0);
   out.sinceFlight = out.lastFlight ? daysBetween(out.lastFlight, t) : null;
   out.sinceNight = out.lastNight ? daysBetween(out.lastNight, t) : null;
   return out;

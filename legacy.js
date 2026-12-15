@@ -554,7 +554,7 @@
     var frac = goal ? Math.min(1, done/goal) : 0, C = 75.4;
     html += '<a class="h-progress" href="#sorties">';
     html += '<svg width="34" height="34" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="12" fill="none" stroke="currentColor" stroke-opacity="0.18" stroke-width="3"/><circle cx="15" cy="15" r="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="'+(C*frac).toFixed(1)+' 80" transform="rotate(-90 15 15)"/></svg>';
-    html += '<span class="h-progress-t"><span class="t">גיחות · '+esc(st.period.name)+'</span><span class="s">'+done+' מתוך '+goal+' · לילה '+st.night+'/'+g.night+' · מאמן '+st.sim+'/'+g.sim+'</span></span>';
+    html += '<span class="h-progress-t"><span class="t">גיחות · '+esc(st.period.name)+'</span><span class="s">'+done+' מתוך '+goal+' · לילה '+st.night+'/'+g.night+' · מאמן '+st.sim+'/'+g.sim+' · ימי זכאות '+st.credit+'/'+g.days+'</span></span>';
     html += hIcon('chev', 18) + '</a>';
     html += '</div><div class="h-side">';
 
@@ -1739,6 +1739,7 @@
      free-text qualifications. Data: STATE.sorties (see sorties.js); totals from window.__DASH__.sortieStats. */
   var SRT_KIND = {day:{l:'יום', c:'var(--warn)'}, night:{l:'לילה', c:'var(--cat-violet)'}, sim:{l:'מאמן', c:'var(--cat-teal)'}};
   var SRT_CREW = [['copilot','טייס משנה'],['captain','קברניט'],['mm1','מ״מ 1'],['mm2','מ״מ 2']];
+  var SRT_STANDBY = {short:'כוננות קצרה', long:'כוננות ארוכה (120)'};
   // Data lives in STATE.army.sorties (צבא); older copies in STATE.sorties until boot.js moves them.
   function srtRoot(state){ return (state.army && state.army.sorties) || state.sorties; }
   function srtData(state){
@@ -1766,7 +1767,7 @@
     var s = srtData(state), st = srtStats(state, SRT_UI.back), g = st.goals;
     var names = [srtStats(state, 0).period.name, srtStats(state, 1).period.name];
     var html = backLink();
-    html += '<div class="page-head"><h1>גיחות</h1><div class="sub help">למעלה: כמה גיחות יש לך בתקופה מול היעד (גיחות יום+לילה, מתוכן לילה, ומאמן בנפרד). תקופה = חצי שנה: 1.26 היא ינואר–יוני 2026, 2.26 היא יולי–דצמבר 2026 · הכפתורים למעלה עוברים בין התקופה הנוכחית לקודמת, והרשימה מציגה רק את ימי התקופה שנבחרה · נשמרים נתונים של התקופה הנוכחית והקודמת בלבד: ימים ישנים יותר נמחקים אוטומטית ומתי הייתה הגיחה האחרונה והלילה האחרון · הוספת יום אימון: בוחרים תאריך ולוחצים "+ הוסף יום אימון" · בכל יום: לחיצה על התאריך, על שם בציוות או על הכשירויות עורכת במקום (Enter שומר, Esc מבטל) · מ״מ 1 ו-מ״מ 2 אפשר להשאיר ריקים · כפתור הסוג (יום/לילה/מאמן) מחליף סוג בלחיצה · "+ יום", "+ לילה", "+ מאמן" מוסיפים גיחה · ✕ ליד גיחה מוחק אותה, ✕ בראש הכרטיס מוחק את כל היום</div></div>';
+    html += '<div class="page-head"><h1>גיחות</h1><div class="sub help">למעלה: כמה גיחות יש לך בתקופה מול היעד (גיחות יום+לילה, מתוכן לילה, ומאמן בנפרד). תקופה = חצי שנה: 1.26 היא ינואר–יוני 2026, 2.26 היא יולי–דצמבר 2026 · הכפתורים למעלה עוברים בין התקופה הנוכחית לקודמת, והרשימה מציגה רק את ימי התקופה שנבחרה · נשמרים נתונים של התקופה הנוכחית והקודמת בלבד: ימים ישנים יותר נמחקים אוטומטית ומתי הייתה הגיחה האחרונה והלילה האחרון · הוספת יום אימון: בוחרים תאריך ולוחצים "+ הוסף יום אימון" · בכל יום: לחיצה על התאריך, על שם בציוות או על הכשירויות עורכת במקום (Enter שומר, Esc מבטל) · מ״מ 1 ו-מ״מ 2 אפשר להשאיר ריקים · כפתור הסוג (יום/לילה/מאמן) מחליף סוג בלחיצה · "+ יום", "+ לילה", "+ מאמן" מוסיפים גיחה · ✕ ליד גיחה מוחק אותה, ✕ בראש הכרטיס מוחק את כל היום · ימי זכאות (כרטיס שדה): כל תאריך נספר פעם אחת לפי הפעילות ששווה הכי הרבה. מאמן, גיחת יום וגיחת לילה שווים יום אחד. גיחת לילה עם המראה מ-22:00 (או אחרי חצות) שווה 2, ושעת ההמראה נכתבת ליד גיחת הלילה. כוננות קצרה או ארוכה (120) שווה 2, והכפתור "כוננות" בכל יום מחליף בין אין, קצרה וארוכה</div></div>';
     html += '<div class="panel"><div class="panel-head"><h2>'+(SRT_UI.back ? 'תקופה קודמת' : 'תקופה נוכחית')+' · '+esc(st.period.name)+'</h2>'
           + '<div class="srt-switch">'
           + '<button type="button" class="'+(SRT_UI.back===0?'on':'')+'" data-action="srtper" data-back="0">'+esc(names[0])+'</button>'
@@ -1775,6 +1776,7 @@
       + srtTile('גיחות (יום + לילה)', st.flights, g.flights)
       + srtTile('מתוכן לילה', st.night, g.night)
       + srtTile('מאמן', st.sim, g.sim)
+      + srtTile('ימי זכאות', st.credit, g.days, st.standby ? 'מתוכם '+st.standby+' כוננויות' : 'כרטיס שדה')
       + srtTile('גיחה אחרונה', st.lastFlight ? srtDate(st.lastFlight) : '—', null, srtAgo(st.sinceFlight))
       + srtTile('לילה אחרון', st.lastNight ? srtDate(st.lastNight) : '—', null, srtAgo(st.sinceNight))
       + '</div></div>';
@@ -1791,6 +1793,8 @@
       html += '<div class="day-card srt-day">';
       html += '<div class="srt-head"><span class="srt-date inline-edit" contenteditable="plaintext-only" dir="ltr" spellcheck="false" data-inline="srtdate" data-srt="'+d.id+'" data-ph="תאריך">'+esc(srtDate(d.date))+'</span>'
             + (d.period ? '<span class="srt-out">נספר בתקופה '+esc(d.period)+'</span>' : '')
+            + '<button type="button" class="srt-standby'+(SRT_STANDBY[d.standby]?' on':'')+'" data-action="srtstandby" data-srt="'+d.id+'" title="אין / קצרה / ארוכה">'+(SRT_STANDBY[d.standby] || 'כוננות')+'</button>'
+            + '<span class="srt-credit">'+window.__DASH__.dayCredit(d)+' ימי זכאות</span>'
             + '<button type="button" class="del-ex-btn" data-action="srtdelday" data-srt="'+d.id+'" title="מחק את יום האימון">✕</button></div>';
       html += '<div class="srt-crew">';
       SRT_CREW.forEach(function(c){
@@ -1802,10 +1806,11 @@
       (d.flights||[]).forEach(function(f, i){
         var k = SRT_KIND[f.kind] ? f.kind : 'day';
         html += '<div class="srt-flight"><button type="button" class="srt-kind" style="background:'+SRT_KIND[k].c+';" data-action="srtkind" data-srt="'+d.id+'" data-fl="'+i+'" title="החלף סוג">'+SRT_KIND[k].l+'</button>'
+              + (k==='night' ? '<span class="inline-edit srt-takeoff'+(f.takeoff?'':' srt-empty')+'" contenteditable="plaintext-only" dir="ltr" spellcheck="false" data-inline="srttakeoff" data-srt="'+d.id+'" data-fl="'+i+'" data-ph="המראה" title="שעת המראה, למשל 22:30">'+esc(f.takeoff||'')+'</span>' : '')
               + '<span class="inline-edit srt-quals" contenteditable="plaintext-only" dir="rtl" spellcheck="false" data-inline="srtquals" data-srt="'+d.id+'" data-fl="'+i+'" data-ph="כשירויות">'+esc(f.quals||'')+'</span>'
               + '<button type="button" class="del-ex-btn" data-action="srtdelfl" data-srt="'+d.id+'" data-fl="'+i+'" title="מחק גיחה">✕</button></div>';
       });
-      if(!(d.flights||[]).length) html += '<div class="srt-none">אין גיחות ביום הזה</div>';
+      if(!(d.flights||[]).length) html += '<div class="srt-none">'+(SRT_STANDBY[d.standby] ? 'יום כוננות, בלי גיחות' : 'אין גיחות ביום הזה')+'</div>';
       html += '</div>';
       html += '<div class="srt-note-row"><span class="inline-edit inline-note srt-note'+(d.note?'':' is-empty')+'" contenteditable="plaintext-only" dir="rtl" spellcheck="false" data-inline="srtnote" data-srt="'+d.id+'" data-ph="הערה">'+esc(d.note||'')+'</span></div>';
       html += '<div class="srt-add">'
@@ -1824,6 +1829,7 @@
     html += '<div class="hc-task-row"><span>גיחות</span><span class="v num">'+st.flights+' / '+g.flights+'</span></div>';
     html += '<div class="hc-task-row"><span>מתוכן לילה</span><span class="v num">'+st.night+' / '+g.night+'</span></div>';
     html += '<div class="hc-task-row"><span>מאמן</span><span class="v num">'+st.sim+' / '+g.sim+'</span></div>';
+    html += '<div class="hc-task-row"><span>ימי זכאות</span><span class="v num">'+st.credit+' / '+g.days+'</span></div>';
     if(st.lastFlight) html += '<div class="hc-task-row"><span>גיחה אחרונה</span><span class="v num">'+srtDate(st.lastFlight)+'<span class="hc-sub"> · '+srtAgo(st.sinceFlight)+'</span></span></div>';
     html += '</div></a>';
     return html;
@@ -1871,6 +1877,14 @@
         var f = (d.flights||[])[parseInt(btn.getAttribute('data-fl'),10)]; if(!f) return;
         var order = ['day','night','sim'];
         f.kind = order[(order.indexOf(f.kind)+1) % order.length];
+        scheduleSave();
+      });
+    });
+    document.querySelectorAll('[data-action="srtstandby"]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var d = srtFind(btn.getAttribute('data-srt')); if(!d) return;
+        var next = {'':'short', short:'long', long:''}[d.standby || ''];
+        if(next) d.standby = next; else delete d.standby;
         scheduleSave();
       });
     });
@@ -2849,7 +2863,7 @@
           (STATE.sports.workoutLog||[]).forEach(function(w){ if(w.dayId===d.id) w.dayName = v; });
           scheduleSave();
         });
-      } else if(kind === 'srtdate' || kind === 'srtcrew' || kind === 'srtquals' || kind === 'srtnote'){
+      } else if(kind === 'srtdate' || kind === 'srtcrew' || kind === 'srtquals' || kind === 'srtnote' || kind === 'srttakeoff'){
         bindInlineEdit(el, kind !== 'srtdate', function(v){
           var d = srtFind(el.getAttribute('data-srt'));
           if(!d) return;
@@ -2859,6 +2873,12 @@
             d.date = iso;
           } else if(kind === 'srtcrew'){
             d[el.getAttribute('data-f')] = v;
+          } else if(kind === 'srttakeoff'){
+            var ft = (d.flights||[])[parseInt(el.getAttribute('data-fl'),10)];
+            if(!ft) return;
+            var tm = window.__DASH__.normTime(v);
+            if(v && !tm){ render(); return; }
+            if(tm) ft.takeoff = tm; else delete ft.takeoff;
           } else if(kind === 'srtquals'){
             var f = (d.flights||[])[parseInt(el.getAttribute('data-fl'),10)];
             if(!f) return;
