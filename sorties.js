@@ -5,6 +5,7 @@
 //   { goals: { flights, night, sim, days },
 //     days: [ { id, date: 'YYYY-MM-DD', copilot, captain, mm1, mm2, note,
 //               standby?: 'short' | 'long',
+//               dayKind?: 'train' | 'sim'   (label only, when there is no standby: אימונים / מאמן)
 //               flights: [ { kind: 'day' | 'night' | 'sim', quals, landing?: 'HH:MM' } ],
 //               period? } ] }   period: optional name ('2.26') when a day counts in another period than its date
 //                               (e.g. late-June days that belong to 2.26)

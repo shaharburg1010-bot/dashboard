@@ -1739,7 +1739,17 @@
      free-text qualifications. Data: STATE.sorties (see sorties.js); totals from window.__DASH__.sortieStats. */
   var SRT_KIND = {day:{l:'יום', c:'var(--warn)'}, night:{l:'לילה', c:'var(--cat-violet)'}, sim:{l:'מאמן', c:'var(--cat-teal)'}};
   var SRT_CREW = [['copilot','טייס משנה'],['captain','קברניט'],['mm1','מ״מ 1'],['mm2','מ״מ 2']];
-  var SRT_STANDBY = {short:'כוננות קצרה', long:'כוננות ארוכה (120)'};
+  var SRT_STANDBY = {short:'כוננות קצרה', long:'כוננות 120'};
+  // One type per date (Shahar, 15.12.2026): אימונים / מאמן (1 credit day, 2 with a night landing after midnight)
+  // or כוננות קצרה / כוננות 120 (2 days, a following standby day adds 1). Training vs sim is only a label.
+  var SRT_DAYTYPE = {train:'אימונים', sim:'מאמן', short:'כוננות קצרה', long:'כוננות 120'};
+  var SRT_DAYTYPE_ORDER = ['train','sim','short','long'];
+  function srtDayType(carrier, withFl){
+    if(SRT_STANDBY[carrier.standby]) return carrier.standby;
+    if(carrier.dayKind==='train' || carrier.dayKind==='sim') return carrier.dayKind;
+    var fl = []; withFl.forEach(function(d){ fl = fl.concat(d.flights||[]); });
+    return fl.length && fl.every(function(f){ return f && f.kind==='sim'; }) ? 'sim' : 'train';
+  }
   // Data lives in STATE.army.sorties (צבא); older copies in STATE.sorties until boot.js moves them.
   function srtRoot(state){ return (state.army && state.army.sorties) || state.sorties; }
   function srtData(state){
@@ -1768,7 +1778,7 @@
     var s = srtData(state), st = srtStats(state, SRT_UI.back), g = st.goals;
     var names = [srtStats(state, 0).period.name, srtStats(state, 1).period.name];
     var html = backLink();
-    html += '<div class="page-head"><h1>גיחות</h1><div class="sub help">למעלה: כמה גיחות יש לך בתקופה מול היעד (גיחות יום+לילה, מתוכן לילה, ומאמן בנפרד). תקופה = חצי שנה: 1.26 היא ינואר–יוני 2026, 2.26 היא יולי–דצמבר 2026 · הכפתורים למעלה עוברים בין התקופה הנוכחית לקודמת, והרשימה מציגה רק את ימי התקופה שנבחרה · נשמרים נתונים של התקופה הנוכחית והקודמת בלבד: ימים ישנים יותר נמחקים אוטומטית ומתי הייתה הגיחה האחרונה והלילה האחרון · הוספת יום אימון: בוחרים תאריך ולוחצים "+ הוסף יום אימון" · בכל יום: לחיצה על התאריך, על שם בציוות או על הכשירויות עורכת במקום (Enter שומר, Esc מבטל) · מ״מ 1 ו-מ״מ 2 אפשר להשאיר ריקים · כפתור הסוג (יום/לילה/מאמן) מחליף סוג בלחיצה · "+ יום", "+ לילה", "+ מאמן" מוסיפים גיחה · ✕ ליד גיחה מוחק אותה, ✕ בראש הכרטיס מוחק את כל היום · ימי זכאות (כרטיס שדה): סופרים תאריכים, וכל תאריך נספר פעם אחת. מאמן, גיחת יום וגיחת לילה מכסים את היום שלהם. גיחת לילה שנוחתת אחרי חצות מכסה גם את היום שאחריו, ושעת הנחיתה נכתבת ליד גיחת הלילה. כל יום כוננות (קצרה או ארוכה, 120) מכסה גם את היום שאחריו, אז כוננות סופ"ש (שישי ושבת, יום לכל אחד) שווה 3 ימים, כרטיס אחד לכל יום: ביום עם טיסות מסמנים "כוננות" על כרטיס האימון, וכרטיס כוננות נפרד ("+ יום כוננות") רק ביום בלי טיסות. קצרה בטייסת, ארוכה (120) בבית</div></div>';
+    html += '<div class="page-head"><h1>גיחות</h1><div class="sub help">למעלה: כמה גיחות יש לך בתקופה מול היעד (גיחות יום+לילה, מתוכן לילה, ומאמן בנפרד). תקופה = חצי שנה: 1.26 היא ינואר–יוני 2026, 2.26 היא יולי–דצמבר 2026 · הכפתורים למעלה עוברים בין התקופה הנוכחית לקודמת, והרשימה מציגה רק את ימי התקופה שנבחרה · נשמרים נתונים של התקופה הנוכחית והקודמת בלבד: ימים ישנים יותר נמחקים אוטומטית ומתי הייתה הגיחה האחרונה והלילה האחרון · הוספת יום אימון: בוחרים תאריך ולוחצים "+ הוסף יום אימון" · בכל יום: לחיצה על התאריך, על שם בציוות או על הכשירויות עורכת במקום (Enter שומר, Esc מבטל) · מ״מ 1 ו-מ״מ 2 אפשר להשאיר ריקים · כפתור הסוג (יום/לילה/מאמן) מחליף סוג בלחיצה · "+ יום", "+ לילה", "+ מאמן" מוסיפים גיחה · ✕ ליד גיחה מוחק אותה, ✕ בראש הכרטיס מוחק את כל היום · ימי זכאות (כרטיס שדה): סופרים תאריכים, וכל תאריך נספר פעם אחת. מאמן, גיחת יום וגיחת לילה מכסים את היום שלהם. גיחת לילה שנוחתת אחרי חצות מכסה גם את היום שאחריו, ושעת הנחיתה נכתבת ליד גיחת הלילה. כל יום כוננות (קצרה או ארוכה, 120) מכסה גם את היום שאחריו, אז כוננות סופ"ש (שישי ושבת, יום לכל אחד) שווה 3 ימים, כרטיס אחד לכל יום, ולמעלה סוג אחד שמחליפים בלחיצה: אימונים, מאמן, כוננות קצרה (בטייסת) או כוננות 120 (בבית). אימונים ומאמן שווים יום אחד (2 בנחיתה אחרי חצות), כוננות שווה 2 ויום כוננות עוקב מוסיף 1. יום כוננות בלי טיסות נפתח ב-"+ יום כוננות"</div></div>';
     html += '<div class="panel"><div class="panel-head"><h2>'+(SRT_UI.back ? 'תקופה קודמת' : 'תקופה נוכחית')+' · '+esc(st.period.name)+'</h2>'
           + '<div class="srt-switch">'
           + '<button type="button" class="'+(SRT_UI.back===0?'on':'')+'" data-action="srtper" data-back="0">'+esc(names[0])+'</button>'
@@ -1804,12 +1814,13 @@
       var withFl = g.list.filter(function(d){ return (d.flights||[]).length; });
       var sbEntry = g.list.find(function(d){ return SRT_STANDBY[d.standby]; });
       var carrier = sbEntry || withFl[0] || g.list[0];
+      var dtype = srtDayType(carrier, withFl);
       var credit = g.list.reduce(function(a, d){ return a + (shares[d.id]||0); }, 0);
       var per = g.list.find(function(d){ return d.period; });
       html += '<div class="day-card srt-day">';
       html += '<div class="srt-head"><span class="srt-date inline-edit" contenteditable="plaintext-only" dir="ltr" spellcheck="false" data-inline="srtdate" data-srt="'+carrier.id+'" data-group="'+esc(g.date||'')+'" data-ph="תאריך">'+esc(srtDate(g.date))+'</span>'
             + (per ? '<span class="srt-out">נספר בתקופה '+esc(per.period)+'</span>' : '')
-            + '<button type="button" class="srt-standby'+(sbEntry?' on':'')+'" data-action="srtstandby" data-srt="'+carrier.id+'" title="יום כוננות? קצרה (בטייסת) / ארוכה, 120 (בבית) / בלי">'+(sbEntry ? SRT_STANDBY[sbEntry.standby] : 'כוננות')+'</button>'
+            + '<button type="button" class="srt-standby on srt-t-'+dtype+'" data-action="srtstandby" data-srt="'+carrier.id+'" data-type="'+dtype+'" title="סוג היום: אימונים / מאמן / כוננות קצרה (בטייסת) / כוננות 120 (בבית). לחיצה מחליפה">'+SRT_DAYTYPE[dtype]+'</button>'
             + (credit ? '<span class="srt-credit">'+(credit===1?'יום זכאות אחד':credit+' ימי זכאות')+'</span>' : '')
             + '<button type="button" class="del-ex-btn" data-action="srtdeldate" data-group="'+esc(g.date||'')+'" data-srt="'+g.list[0].id+'" title="מחק את כל היום">✕</button></div>';
       if(!withFl.length) html += '<div class="srt-none">'+(sbEntry ? 'יום כוננות, בלי גיחות' : 'אין גיחות ביום הזה')+'</div>';
@@ -1923,8 +1934,10 @@
     document.querySelectorAll('[data-action="srtstandby"]').forEach(function(btn){
       btn.addEventListener('click', function(){
         var d = srtFind(btn.getAttribute('data-srt')); if(!d) return;
-        var next = {'':'short', short:'long', long:''}[d.standby || ''];
-        if(next) d.standby = next; else delete d.standby;
+        var cur = btn.getAttribute('data-type') || 'train';
+        var next = SRT_DAYTYPE_ORDER[(SRT_DAYTYPE_ORDER.indexOf(cur)+1) % SRT_DAYTYPE_ORDER.length];
+        if(SRT_STANDBY[next]){ d.standby = next; delete d.dayKind; }
+        else { delete d.standby; d.dayKind = next; }
         scheduleSave();
       });
     });
