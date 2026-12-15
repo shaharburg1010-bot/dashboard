@@ -15,9 +15,12 @@ export const SORTIE_KINDS = ['day', 'night', 'sim'];
 export const SORTIE_GOALS = { flights: 27, night: 8, sim: 8, days: 45 };
 
 // Field card ("כרטיס שדה") credit days, a goal of its own next to the sorties (Shahar, 15.12.2026).
-// Each date counts once, at the most its activities are worth (days, not sorties):
-// sim 1, day sortie 1, night sortie 1 (2 when it takes off at 22:00 or later, or after midnight before 06:00),
-// short standby 2, long standby (120) 2. Several entries on the same date still count once.
+// Credit is counted in calendar days, not sorties. Each entry covers some dates, and the period's credit is
+// the number of distinct dates covered, so overlaps count once:
+//   sim, day sortie, night sortie -> its own date;
+//   night sortie taking off at 22:00 or later (or after midnight, before 06:00) -> its date and the next one;
+//   a standby day (short, or long = 120) -> its date and the next one. One entry per standby day, so a
+//   Friday-Saturday weekend standby covers Friday, Saturday and Sunday = 3 days.
 export const STANDBY_KINDS = ['short', 'long'];
 export const normTime = (t) => {
   const m = String(t || '').trim().match(/^(\d{1,2})[:.](\d{2})$/);
@@ -25,15 +28,23 @@ export const normTime = (t) => {
   return String(+m[1]).padStart(2, '0') + ':' + m[2];
 };
 export const lateTakeoff = (t) => { const v = normTime(t); return !!v && (v >= '22:00' || v < '06:00'); };
-export function dayCredit(d) {
-  let c = 0;
-  if (d && STANDBY_KINDS.includes(d.standby)) c = 2;
-  for (const f of (d && d.flights) || []) {
-    const k = SORTIE_KINDS.includes(f && f.kind) ? f.kind : 'day';
-    c = Math.max(c, k === 'night' && lateTakeoff(f.takeoff) ? 2 : 1);
-  }
-  return c;
+function nextIso(iso) {
+  const d = new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10) + 1));
+  return d.toISOString().slice(0, 10);
 }
+// The dates one entry covers ([] when it has no activity or no valid date).
+export function creditDates(d) {
+  if (!d || !validIso(d.date)) return [];
+  let span = 0;
+  if (STANDBY_KINDS.includes(d.standby)) span = 2;
+  for (const f of d.flights || []) {
+    const k = SORTIE_KINDS.includes(f && f.kind) ? f.kind : 'day';
+    span = Math.max(span, k === 'night' && lateTakeoff(f.takeoff) ? 2 : 1);
+  }
+  return span === 0 ? [] : span === 1 ? [d.date] : [d.date, nextIso(d.date)];
+}
+// What one entry is worth on its own (shown on its card).
+export const dayCredit = (d) => (d && validIso(d.date) ? creditDates(d).length : creditDates(Object.assign({}, d, { date: '2000-01-01' })).length);
 
 const DAY_MS = 864e5;
 function isoDay(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -77,12 +88,12 @@ export function sortieStats(sorties, today, back) {
   const t = isoDay(today || new Date());
   const period = sortiePeriod(today, back);
   const out = { day: 0, night: 0, sim: 0, flights: 0, credit: 0, standby: 0, goals, period, lastFlight: null, lastNight: null, lastSim: null };
-  const byDate = {};
+  const covered = new Set();
   for (const d of s.days || []) {
     if (!validIso(d.date)) continue;
     const inPeriod = dayPeriodName(d) === period.name;
     if (inPeriod) {
-      byDate[d.date] = Math.max(byDate[d.date] || 0, dayCredit(d));
+      for (const x of creditDates(d)) covered.add(x);
       if (STANDBY_KINDS.includes(d.standby)) out.standby++;
     }
     for (const f of d.flights || []) {
@@ -94,7 +105,7 @@ export function sortieStats(sorties, today, back) {
     }
   }
   out.flights = out.day + out.night;
-  out.credit = Object.values(byDate).reduce((a, b) => a + b, 0);
+  out.credit = covered.size;
   out.sinceFlight = out.lastFlight ? daysBetween(out.lastFlight, t) : null;
   out.sinceNight = out.lastNight ? daysBetween(out.lastNight, t) : null;
   return out;

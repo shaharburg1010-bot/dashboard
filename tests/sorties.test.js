@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sortieStats, sortiePeriod, prunePast, toIsoDate, moveSortiesToArmy, dayPeriodName, SORTIE_GOALS, dayCredit, lateTakeoff, normTime } from '../sorties.js';
+import { sortieStats, sortiePeriod, prunePast, toIsoDate, moveSortiesToArmy, dayPeriodName, SORTIE_GOALS, dayCredit, creditDates, lateTakeoff, normTime } from '../sorties.js';
 import { diff } from '../model.js';
 import { sectionOfOp } from '../sections.js';
 
@@ -83,7 +83,7 @@ test('an empty צבא copy does not hide the real data', () => {
   assert.equal(r.army.sorties.days[0].id, 'a');
 });
 
-test('field card credit days: one per date at its highest value, late night takeoff and standby count 2', () => {
+test('field card credit days: distinct dates covered; late night takeoff and each standby day cover the next date too', () => {
   assert.equal(normTime('9:05'), '09:05'); assert.equal(normTime('22.30'), '22:30'); assert.equal(normTime('25:00'), null);
   assert.equal(lateTakeoff('21:59'), false); assert.equal(lateTakeoff('22:00'), true); assert.equal(lateTakeoff('00:30'), true);
   assert.equal(lateTakeoff(''), false);
@@ -93,16 +93,18 @@ test('field card credit days: one per date at its highest value, late night take
   assert.equal(dayCredit({ standby: 'long', flights: [] }), 2);
   assert.equal(dayCredit({ standby: 'x', flights: [] }), 0);
   assert.equal(dayCredit({ flights: [] }), 0);
+  assert.deepEqual(creditDates({ date: '2027-01-31', standby: 'short' }), ['2027-01-31', '2027-02-01']);
   const days = [
-    { id: '1', date: '2027-01-05', flights: [{ kind: 'day' }, { kind: 'day' }] },               // 1
-    { id: '2', date: '2027-01-05', flights: [{ kind: 'sim' }] },                                // same date, still 1
-    { id: '3', date: '2027-01-07', flights: [{ kind: 'night', takeoff: '22:40' }] },             // 2
-    { id: '4', date: '2027-01-09', standby: 'short', flights: [] },                             // 2
-    { id: '5', date: '2027-01-11', flights: [] },                                               // 0
-    { id: '6', date: '2026-12-30', standby: 'long', flights: [] },                              // previous period
+    { id: '1', date: '2027-01-05', flights: [{ kind: 'day' }, { kind: 'day' }] },               // 5
+    { id: '2', date: '2027-01-05', flights: [{ kind: 'sim' }] },                                // 5 again
+    { id: '3', date: '2027-01-07', flights: [{ kind: 'night', takeoff: '22:40' }] },             // 7, 8
+    { id: '4', date: '2027-01-15', standby: 'short', flights: [] },                             // weekend: 15, 16
+    { id: '5', date: '2027-01-16', standby: 'short', flights: [{ kind: 'day' }] },               // 16, 17 -> 3 days in all
+    { id: '6', date: '2027-01-11', flights: [] },                                               // nothing
+    { id: '7', date: '2026-12-30', standby: 'long', flights: [] },                              // previous period
   ];
   const r = sortieStats({ days }, new Date(2027, 0, 20));
-  assert.equal(r.credit, 5); assert.equal(r.standby, 1); assert.equal(r.goals.days, 45);
-  assert.equal(r.flights, 3); assert.equal(r.night, 1); assert.equal(r.sim, 1);               // sortie counts unchanged
+  assert.equal(r.credit, 6); assert.equal(r.standby, 2); assert.equal(r.goals.days, 45);
+  assert.equal(r.flights, 4); assert.equal(r.night, 1); assert.equal(r.sim, 1);               // sortie counts unchanged
   assert.equal(sortieStats({ days }, new Date(2027, 0, 20), 1).credit, 2);
 });
