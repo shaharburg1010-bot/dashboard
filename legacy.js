@@ -1757,6 +1757,7 @@
   function srtDate(iso){ if(!iso) return ''; var p = String(iso).split('-'); return p.length===3 ? parseInt(p[2],10)+'.'+parseInt(p[1],10)+'.'+p[0].slice(2) : String(iso); }
   function srtAgo(n){ return n==null ? '' : n===0 ? 'היום' : n===1 ? 'אתמול' : 'לפני '+n+' ימים'; }
   var SRT_UI = {back:0}; // which period the page shows: 0 current, 1 previous (this device only)
+  function srtDayCount(days){ var o = {}; days.forEach(function(d){ o[d.date||d.id] = 1; }); return Object.keys(o).length; }
   function srtStats(state, back){ return window.__DASH__.sortieStats(srtData(state), null, back||0); }
   function srtTile(label, n, goal, sub){
     var cls = goal==null ? '' : (n>=goal ? ' dz-ok' : ' dz-warn');
@@ -1785,43 +1786,60 @@
       return inP || (!SRT_UI.back && !/^\d{4}-\d{2}-\d{2}$/.test(String(d.date||'')));
     }).sort(function(a,b){ return String(b.date||'') < String(a.date||'') ? -1 : String(b.date||'') > String(a.date||'') ? 1 : 0; });
     var shares = window.__DASH__.creditShares(s.days, st.period.name);
-    html += '<div class="panel"><div class="panel-head"><h2>ימי אימון וכוננות</h2><span class="badge">'+days.length+'</span></div>';
+    html += '<div class="panel"><div class="panel-head"><h2>ימי אימון וכוננות</h2><span class="badge">'+srtDayCount(days)+'</span></div>';
     html += '<div class="runs-form"><div class="runs-form-row"><input type="date" name="srtdate" value="'+todayIsoDate()+'" />'
           + '<button type="button" data-action="srtaddday">+ הוסף יום אימון</button>'
           + '<button type="button" data-action="srtaddday" data-standby="short">+ יום כוננות</button></div></div>';
     html += '<div class="panel-body">';
     if(!days.length) html += '<div class="hc-empty" style="padding:14px 18px;">אין ימי אימון בתקופה '+esc(st.period.name)+'. בחר תאריך למעלה ולחץ "+ הוסף יום אימון".</div>';
+    // One parent card per date (Shahar, 15.12.2026): the date, its standby and its credit days on top,
+    // and inside it a small box for each crew / group of sorties logged that day.
+    var groups = [], byDate = {};
     days.forEach(function(d){
+      var key = /^\d{4}-\d{2}-\d{2}$/.test(String(d.date||'')) ? d.date : 'x_'+d.id;
+      if(!byDate[key]){ byDate[key] = {date:d.date, list:[]}; groups.push(byDate[key]); }
+      byDate[key].list.push(d);
+    });
+    groups.forEach(function(g){
+      var withFl = g.list.filter(function(d){ return (d.flights||[]).length; });
+      var sbEntry = g.list.find(function(d){ return SRT_STANDBY[d.standby]; });
+      var carrier = sbEntry || withFl[0] || g.list[0];
+      var credit = g.list.reduce(function(a, d){ return a + (shares[d.id]||0); }, 0);
+      var per = g.list.find(function(d){ return d.period; });
       html += '<div class="day-card srt-day">';
-      html += '<div class="srt-head"><span class="srt-date inline-edit" contenteditable="plaintext-only" dir="ltr" spellcheck="false" data-inline="srtdate" data-srt="'+d.id+'" data-ph="תאריך">'+esc(srtDate(d.date))+'</span>'
-            + (d.period ? '<span class="srt-out">נספר בתקופה '+esc(d.period)+'</span>' : '')
-            + '<button type="button" class="srt-standby'+(SRT_STANDBY[d.standby]?' on':'')+'" data-action="srtstandby" data-srt="'+d.id+'" title="היה גם יום כוננות? קצרה / ארוכה / בלי">'+(SRT_STANDBY[d.standby] ? ((d.flights||[]).length ? 'גם ' : '')+SRT_STANDBY[d.standby] : 'כוננות')+'</button>'
-            + (shares[d.id] ? '<span class="srt-credit">'+(shares[d.id]===1?'יום זכאות אחד':shares[d.id]+' ימי זכאות')+'</span>' : '')
-            + '<button type="button" class="del-ex-btn" data-action="srtdelday" data-srt="'+d.id+'" title="מחק את יום האימון">✕</button></div>';
-      var sbOnly = SRT_STANDBY[d.standby] && !(d.flights||[]).length;   // a standby day: no crew and no sortie buttons
-      if(!sbOnly){
-      html += '<div class="srt-crew">';
-      SRT_CREW.forEach(function(c){
-        var v = d[c[0]] || '';
-        html += '<div class="srt-crew-f"><span class="srt-lbl">'+c[1]+'</span><span class="inline-edit'+(v?'':' srt-empty')+'" contenteditable="plaintext-only" dir="rtl" spellcheck="false" data-inline="srtcrew" data-srt="'+d.id+'" data-f="'+c[0]+'" data-ph="—">'+esc(v)+'</span></div>';
+      html += '<div class="srt-head"><span class="srt-date inline-edit" contenteditable="plaintext-only" dir="ltr" spellcheck="false" data-inline="srtdate" data-srt="'+carrier.id+'" data-group="'+esc(g.date||'')+'" data-ph="תאריך">'+esc(srtDate(g.date))+'</span>'
+            + (per ? '<span class="srt-out">נספר בתקופה '+esc(per.period)+'</span>' : '')
+            + '<button type="button" class="srt-standby'+(sbEntry?' on':'')+'" data-action="srtstandby" data-srt="'+carrier.id+'" title="יום כוננות? קצרה (בטייסת) / ארוכה, 120 (בבית) / בלי">'+(sbEntry ? SRT_STANDBY[sbEntry.standby] : 'כוננות')+'</button>'
+            + (credit ? '<span class="srt-credit">'+(credit===1?'יום זכאות אחד':credit+' ימי זכאות')+'</span>' : '')
+            + '<button type="button" class="del-ex-btn" data-action="srtdeldate" data-group="'+esc(g.date||'')+'" data-srt="'+g.list[0].id+'" title="מחק את כל היום">✕</button></div>';
+      if(!withFl.length) html += '<div class="srt-none">'+(sbEntry ? 'יום כוננות, בלי גיחות' : 'אין גיחות ביום הזה')+'</div>';
+      var boxes = withFl.length ? withFl : (sbEntry ? [] : [g.list[0]]);
+      boxes.forEach(function(d){
+        html += '<div class="srt-box">';
+        if(withFl.length > 1 || (d.flights||[]).length) html += '<button type="button" class="del-ex-btn srt-box-del" data-action="srtdelday" data-srt="'+d.id+'" title="מחק את הגיחות של הצוות הזה">✕</button>';
+        html += '<div class="srt-crew">';
+        SRT_CREW.forEach(function(c){
+          var v = d[c[0]] || '';
+          html += '<div class="srt-crew-f"><span class="srt-lbl">'+c[1]+'</span><span class="inline-edit'+(v?'':' srt-empty')+'" contenteditable="plaintext-only" dir="rtl" spellcheck="false" data-inline="srtcrew" data-srt="'+d.id+'" data-f="'+c[0]+'" data-ph="—">'+esc(v)+'</span></div>';
+        });
+        html += '</div><div class="srt-flights">';
+        (d.flights||[]).forEach(function(f, i){
+          var k = SRT_KIND[f.kind] ? f.kind : 'day';
+          html += '<div class="srt-flight"><button type="button" class="srt-kind" style="background:'+SRT_KIND[k].c+';" data-action="srtkind" data-srt="'+d.id+'" data-fl="'+i+'" title="החלף סוג">'+SRT_KIND[k].l+'</button>'
+                + (k==='night' ? '<span class="inline-edit srt-landing'+(f.landing?'':' srt-empty')+'" contenteditable="plaintext-only" dir="ltr" spellcheck="false" data-inline="srtlanding" data-srt="'+d.id+'" data-fl="'+i+'" data-ph="נחיתה" title="שעת נחיתה, למשל 00:40">'+esc(f.landing||'')+'</span>' : '')
+                + '<span class="inline-edit srt-quals" contenteditable="plaintext-only" dir="rtl" spellcheck="false" data-inline="srtquals" data-srt="'+d.id+'" data-fl="'+i+'" data-ph="כשירויות">'+esc(f.quals||'')+'</span>'
+                + '<button type="button" class="del-ex-btn" data-action="srtdelfl" data-srt="'+d.id+'" data-fl="'+i+'" title="מחק גיחה">✕</button></div>';
+        });
+        html += '</div>';
+        html += '<div class="srt-note-row"><span class="inline-edit inline-note srt-note'+(d.note?'':' is-empty')+'" contenteditable="plaintext-only" dir="rtl" spellcheck="false" data-inline="srtnote" data-srt="'+d.id+'" data-ph="הערה">'+esc(d.note||'')+'</span></div>';
+        html += '<div class="srt-add">'
+              + '<button type="button" data-action="srtaddfl" data-srt="'+d.id+'" data-kind="day">+ יום</button>'
+              + '<button type="button" data-action="srtaddfl" data-srt="'+d.id+'" data-kind="night">+ לילה</button>'
+              + '<button type="button" data-action="srtaddfl" data-srt="'+d.id+'" data-kind="sim">+ מאמן</button></div>';
+        html += '</div>';
       });
-      html += '</div>';
-      }
-      html += '<div class="srt-flights">';
-      (d.flights||[]).forEach(function(f, i){
-        var k = SRT_KIND[f.kind] ? f.kind : 'day';
-        html += '<div class="srt-flight"><button type="button" class="srt-kind" style="background:'+SRT_KIND[k].c+';" data-action="srtkind" data-srt="'+d.id+'" data-fl="'+i+'" title="החלף סוג">'+SRT_KIND[k].l+'</button>'
-              + (k==='night' ? '<span class="inline-edit srt-landing'+(f.landing?'':' srt-empty')+'" contenteditable="plaintext-only" dir="ltr" spellcheck="false" data-inline="srtlanding" data-srt="'+d.id+'" data-fl="'+i+'" data-ph="נחיתה" title="שעת נחיתה, למשל 00:40">'+esc(f.landing||'')+'</span>' : '')
-              + '<span class="inline-edit srt-quals" contenteditable="plaintext-only" dir="rtl" spellcheck="false" data-inline="srtquals" data-srt="'+d.id+'" data-fl="'+i+'" data-ph="כשירויות">'+esc(f.quals||'')+'</span>'
-              + '<button type="button" class="del-ex-btn" data-action="srtdelfl" data-srt="'+d.id+'" data-fl="'+i+'" title="מחק גיחה">✕</button></div>';
-      });
-      if(!(d.flights||[]).length) html += '<div class="srt-none">'+(SRT_STANDBY[d.standby] ? 'יום כוננות, בלי גיחות' : 'אין גיחות ביום הזה')+'</div>';
-      html += '</div>';
-      html += '<div class="srt-note-row"><span class="inline-edit inline-note srt-note'+(d.note?'':' is-empty')+'" contenteditable="plaintext-only" dir="rtl" spellcheck="false" data-inline="srtnote" data-srt="'+d.id+'" data-ph="הערה">'+esc(d.note||'')+'</span></div>';
-      if(!sbOnly) html += '<div class="srt-add">'
-            + '<button type="button" data-action="srtaddfl" data-srt="'+d.id+'" data-kind="day">+ יום</button>'
-            + '<button type="button" data-action="srtaddfl" data-srt="'+d.id+'" data-kind="night">+ לילה</button>'
-            + '<button type="button" data-action="srtaddfl" data-srt="'+d.id+'" data-kind="sim">+ מאמן</button></div>';
+      if(sbEntry && !withFl.length && sbEntry.note) html += '<div class="srt-note-row"><span class="inline-edit inline-note srt-note" contenteditable="plaintext-only" dir="rtl" spellcheck="false" data-inline="srtnote" data-srt="'+sbEntry.id+'" data-ph="הערה">'+esc(sbEntry.note)+'</span></div>';
+      if(withFl.length || sbEntry) html += '<div class="srt-add"><button type="button" data-action="srtaddcrew" data-group="'+esc(g.date||'')+'">+ צוות / גיחות נוספות ביום הזה</button></div>';
       html += '</div>';
     });
     html += '</div></div>';
@@ -1860,10 +1878,26 @@
       srtEnsure().days.push(nd);
       scheduleSave();
     }); });
+    document.querySelectorAll('[data-action="srtdeldate"]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var grp = btn.getAttribute('data-group'), root = srtEnsure();
+        if(!confirm('למחוק את כל היום '+srtDate(grp)+', כולל הגיחות והכוננות?')) return;
+        var one = btn.getAttribute('data-srt');
+        root.days = root.days.filter(function(x){ return grp ? x.date !== grp : x.id !== one; });
+        scheduleSave();
+      });
+    });
+    document.querySelectorAll('[data-action="srtaddcrew"]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var grp = btn.getAttribute('data-group'); if(!grp) return;
+        srtEnsure().days.push({id:'srt_'+Date.now()+'_'+Math.floor(Math.random()*1000), date:grp, copilot:'', captain:'', mm1:'', mm2:'', flights:[{kind:'day', quals:''}]});
+        scheduleSave();
+      });
+    });
     document.querySelectorAll('[data-action="srtdelday"]').forEach(function(btn){
       btn.addEventListener('click', function(){
         var d = srtFind(btn.getAttribute('data-srt'));
-        if(!d || !confirm('למחוק את יום האימון '+srtDate(d.date)+' וכל הגיחות בו?')) return;
+        if(!d || !confirm('למחוק את הגיחות של הצוות הזה ב-'+srtDate(d.date)+'?')) return;
         var root = srtEnsure();
         root.days = root.days.filter(function(x){ return x !== d; });
         scheduleSave();
@@ -2876,7 +2910,8 @@
           if(kind === 'srtdate'){
             var iso = window.__DASH__.toIsoDate(v);
             if(!iso || iso < window.__DASH__.keepFrom()){ render(); return; }
-            d.date = iso;
+            var grp = el.getAttribute('data-group');
+            if(grp) srtEnsure().days.forEach(function(x){ if(x.date===grp) x.date = iso; }); else d.date = iso;
           } else if(kind === 'srtcrew'){
             d[el.getAttribute('data-f')] = v;
           } else if(kind === 'srtlanding'){
