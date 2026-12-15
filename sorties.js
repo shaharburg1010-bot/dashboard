@@ -5,7 +5,7 @@
 //   { goals: { flights, night, sim, days },
 //     days: [ { id, date: 'YYYY-MM-DD', copilot, captain, mm1, mm2, note,
 //               standby?: 'short' | 'long',
-//               flights: [ { kind: 'day' | 'night' | 'sim', quals, takeoff?: 'HH:MM' } ],
+//               flights: [ { kind: 'day' | 'night' | 'sim', quals, landing?: 'HH:MM' } ],
 //               period? } ] }   period: optional name ('2.26') when a day counts in another period than its date
 //                               (e.g. late-June days that belong to 2.26)
 // Every text field is free text and optional. 'sim' (מאמן) is counted on its own, not as a sortie.
@@ -18,7 +18,7 @@ export const SORTIE_GOALS = { flights: 27, night: 8, sim: 8, days: 45 };
 // Credit is counted in calendar days, not sorties. Each entry covers some dates, and the period's credit is
 // the number of distinct dates covered, so overlaps count once:
 //   sim, day sortie, night sortie -> its own date;
-//   night sortie taking off at 22:00 or later (or after midnight, before 06:00) -> its date and the next one;
+//   night sortie landing after midnight (a landing time before 12:00) -> its date and the next one;
 //   a standby day (short, or long = 120) -> its date and the next one. One entry per standby day, so a
 //   Friday-Saturday weekend standby covers Friday, Saturday and Sunday = 3 days.
 export const STANDBY_KINDS = ['short', 'long'];
@@ -27,7 +27,7 @@ export const normTime = (t) => {
   if (!m || +m[1] > 23 || +m[2] > 59) return null;
   return String(+m[1]).padStart(2, '0') + ':' + m[2];
 };
-export const lateTakeoff = (t) => { const v = normTime(t); return !!v && (v >= '22:00' || v < '06:00'); };
+export const lateLanding = (t) => { const v = normTime(t); return !!v && v < '12:00'; };
 function nextIso(iso) {
   const d = new Date(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10) + 1));
   return d.toISOString().slice(0, 10);
@@ -39,7 +39,7 @@ export function creditDates(d) {
   if (STANDBY_KINDS.includes(d.standby)) span = 2;
   for (const f of d.flights || []) {
     const k = SORTIE_KINDS.includes(f && f.kind) ? f.kind : 'day';
-    span = Math.max(span, k === 'night' && lateTakeoff(f.takeoff) ? 2 : 1);
+    span = Math.max(span, k === 'night' && lateLanding(f.landing) ? 2 : 1);
   }
   return span === 0 ? [] : span === 1 ? [d.date] : [d.date, nextIso(d.date)];
 }

@@ -1767,7 +1767,7 @@
     var s = srtData(state), st = srtStats(state, SRT_UI.back), g = st.goals;
     var names = [srtStats(state, 0).period.name, srtStats(state, 1).period.name];
     var html = backLink();
-    html += '<div class="page-head"><h1>גיחות</h1><div class="sub help">למעלה: כמה גיחות יש לך בתקופה מול היעד (גיחות יום+לילה, מתוכן לילה, ומאמן בנפרד). תקופה = חצי שנה: 1.26 היא ינואר–יוני 2026, 2.26 היא יולי–דצמבר 2026 · הכפתורים למעלה עוברים בין התקופה הנוכחית לקודמת, והרשימה מציגה רק את ימי התקופה שנבחרה · נשמרים נתונים של התקופה הנוכחית והקודמת בלבד: ימים ישנים יותר נמחקים אוטומטית ומתי הייתה הגיחה האחרונה והלילה האחרון · הוספת יום אימון: בוחרים תאריך ולוחצים "+ הוסף יום אימון" · בכל יום: לחיצה על התאריך, על שם בציוות או על הכשירויות עורכת במקום (Enter שומר, Esc מבטל) · מ״מ 1 ו-מ״מ 2 אפשר להשאיר ריקים · כפתור הסוג (יום/לילה/מאמן) מחליף סוג בלחיצה · "+ יום", "+ לילה", "+ מאמן" מוסיפים גיחה · ✕ ליד גיחה מוחק אותה, ✕ בראש הכרטיס מוחק את כל היום · ימי זכאות (כרטיס שדה): סופרים תאריכים, וכל תאריך נספר פעם אחת. מאמן, גיחת יום וגיחת לילה מכסים את היום שלהם. גיחת לילה עם המראה מ-22:00 (או אחרי חצות) מכסה גם את היום שאחריו, ושעת ההמראה נכתבת ליד גיחת הלילה. כל יום כוננות (קצרה או ארוכה, 120) מכסה גם את היום שאחריו, אז כוננות סופ"ש (שישי ושבת, יום לכל אחד) שווה 3 ימים, והכפתור "כוננות" בכל יום מחליף בין אין, קצרה וארוכה</div></div>';
+    html += '<div class="page-head"><h1>גיחות</h1><div class="sub help">למעלה: כמה גיחות יש לך בתקופה מול היעד (גיחות יום+לילה, מתוכן לילה, ומאמן בנפרד). תקופה = חצי שנה: 1.26 היא ינואר–יוני 2026, 2.26 היא יולי–דצמבר 2026 · הכפתורים למעלה עוברים בין התקופה הנוכחית לקודמת, והרשימה מציגה רק את ימי התקופה שנבחרה · נשמרים נתונים של התקופה הנוכחית והקודמת בלבד: ימים ישנים יותר נמחקים אוטומטית ומתי הייתה הגיחה האחרונה והלילה האחרון · הוספת יום אימון: בוחרים תאריך ולוחצים "+ הוסף יום אימון" · בכל יום: לחיצה על התאריך, על שם בציוות או על הכשירויות עורכת במקום (Enter שומר, Esc מבטל) · מ״מ 1 ו-מ״מ 2 אפשר להשאיר ריקים · כפתור הסוג (יום/לילה/מאמן) מחליף סוג בלחיצה · "+ יום", "+ לילה", "+ מאמן" מוסיפים גיחה · ✕ ליד גיחה מוחק אותה, ✕ בראש הכרטיס מוחק את כל היום · ימי זכאות (כרטיס שדה): סופרים תאריכים, וכל תאריך נספר פעם אחת. מאמן, גיחת יום וגיחת לילה מכסים את היום שלהם. גיחת לילה שנוחתת אחרי חצות מכסה גם את היום שאחריו, ושעת הנחיתה נכתבת ליד גיחת הלילה. כל יום כוננות (קצרה או ארוכה, 120) מכסה גם את היום שאחריו, אז כוננות סופ"ש (שישי ושבת, יום לכל אחד) שווה 3 ימים, והכפתור "כוננות" בכל יום מחליף בין אין, קצרה וארוכה</div></div>';
     html += '<div class="panel"><div class="panel-head"><h2>'+(SRT_UI.back ? 'תקופה קודמת' : 'תקופה נוכחית')+' · '+esc(st.period.name)+'</h2>'
           + '<div class="srt-switch">'
           + '<button type="button" class="'+(SRT_UI.back===0?'on':'')+'" data-action="srtper" data-back="0">'+esc(names[0])+'</button>'
@@ -1811,7 +1811,7 @@
       (d.flights||[]).forEach(function(f, i){
         var k = SRT_KIND[f.kind] ? f.kind : 'day';
         html += '<div class="srt-flight"><button type="button" class="srt-kind" style="background:'+SRT_KIND[k].c+';" data-action="srtkind" data-srt="'+d.id+'" data-fl="'+i+'" title="החלף סוג">'+SRT_KIND[k].l+'</button>'
-              + (k==='night' ? '<span class="inline-edit srt-takeoff'+(f.takeoff?'':' srt-empty')+'" contenteditable="plaintext-only" dir="ltr" spellcheck="false" data-inline="srttakeoff" data-srt="'+d.id+'" data-fl="'+i+'" data-ph="המראה" title="שעת המראה, למשל 22:30">'+esc(f.takeoff||'')+'</span>' : '')
+              + (k==='night' ? '<span class="inline-edit srt-landing'+(f.landing?'':' srt-empty')+'" contenteditable="plaintext-only" dir="ltr" spellcheck="false" data-inline="srtlanding" data-srt="'+d.id+'" data-fl="'+i+'" data-ph="נחיתה" title="שעת נחיתה, למשל 00:40">'+esc(f.landing||'')+'</span>' : '')
               + '<span class="inline-edit srt-quals" contenteditable="plaintext-only" dir="rtl" spellcheck="false" data-inline="srtquals" data-srt="'+d.id+'" data-fl="'+i+'" data-ph="כשירויות">'+esc(f.quals||'')+'</span>'
               + '<button type="button" class="del-ex-btn" data-action="srtdelfl" data-srt="'+d.id+'" data-fl="'+i+'" title="מחק גיחה">✕</button></div>';
       });
@@ -2869,7 +2869,7 @@
           (STATE.sports.workoutLog||[]).forEach(function(w){ if(w.dayId===d.id) w.dayName = v; });
           scheduleSave();
         });
-      } else if(kind === 'srtdate' || kind === 'srtcrew' || kind === 'srtquals' || kind === 'srtnote' || kind === 'srttakeoff'){
+      } else if(kind === 'srtdate' || kind === 'srtcrew' || kind === 'srtquals' || kind === 'srtnote' || kind === 'srtlanding'){
         bindInlineEdit(el, kind !== 'srtdate', function(v){
           var d = srtFind(el.getAttribute('data-srt'));
           if(!d) return;
@@ -2879,12 +2879,12 @@
             d.date = iso;
           } else if(kind === 'srtcrew'){
             d[el.getAttribute('data-f')] = v;
-          } else if(kind === 'srttakeoff'){
+          } else if(kind === 'srtlanding'){
             var ft = (d.flights||[])[parseInt(el.getAttribute('data-fl'),10)];
             if(!ft) return;
             var tm = window.__DASH__.normTime(v);
             if(v && !tm){ render(); return; }
-            if(tm) ft.takeoff = tm; else delete ft.takeoff;
+            if(tm) ft.landing = tm; else delete ft.landing;
           } else if(kind === 'srtquals'){
             var f = (d.flights||[])[parseInt(el.getAttribute('data-fl'),10)];
             if(!f) return;

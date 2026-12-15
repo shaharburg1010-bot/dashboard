@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sortieStats, sortiePeriod, prunePast, toIsoDate, moveSortiesToArmy, dayPeriodName, SORTIE_GOALS, dayCredit, creditDates, creditShares, lateTakeoff, normTime } from '../sorties.js';
+import { sortieStats, sortiePeriod, prunePast, toIsoDate, moveSortiesToArmy, dayPeriodName, SORTIE_GOALS, dayCredit, creditDates, creditShares, lateLanding, normTime } from '../sorties.js';
 import { diff } from '../model.js';
 import { sectionOfOp } from '../sections.js';
 
@@ -83,13 +83,13 @@ test('an empty צבא copy does not hide the real data', () => {
   assert.equal(r.army.sorties.days[0].id, 'a');
 });
 
-test('field card credit days: distinct dates covered; late night takeoff and each standby day cover the next date too', () => {
+test('field card credit days: distinct dates covered; a night landing after midnight and each standby day cover the next date too', () => {
   assert.equal(normTime('9:05'), '09:05'); assert.equal(normTime('22.30'), '22:30'); assert.equal(normTime('25:00'), null);
-  assert.equal(lateTakeoff('21:59'), false); assert.equal(lateTakeoff('22:00'), true); assert.equal(lateTakeoff('00:30'), true);
-  assert.equal(lateTakeoff(''), false);
+  assert.equal(lateLanding('23:59'), false); assert.equal(lateLanding('00:00'), true); assert.equal(lateLanding('01:30'), true);
+  assert.equal(lateLanding(''), false); assert.equal(lateLanding('21:00'), false);
   assert.equal(dayCredit({ flights: [{ kind: 'sim' }, { kind: 'day' }] }), 1);
-  assert.equal(dayCredit({ flights: [{ kind: 'night', takeoff: '20:00' }] }), 1);
-  assert.equal(dayCredit({ flights: [{ kind: 'day' }, { kind: 'night', takeoff: '22:15' }] }), 2);
+  assert.equal(dayCredit({ flights: [{ kind: 'night', landing: '23:30' }] }), 1);
+  assert.equal(dayCredit({ flights: [{ kind: 'day' }, { kind: 'night', landing: '00:40' }] }), 2);
   assert.equal(dayCredit({ standby: 'long', flights: [] }), 2);
   assert.equal(dayCredit({ standby: 'x', flights: [] }), 0);
   assert.equal(dayCredit({ flights: [] }), 0);
@@ -97,7 +97,7 @@ test('field card credit days: distinct dates covered; late night takeoff and eac
   const days = [
     { id: '1', date: '2027-01-05', flights: [{ kind: 'day' }, { kind: 'day' }] },               // 5
     { id: '2', date: '2027-01-05', flights: [{ kind: 'sim' }] },                                // 5 again
-    { id: '3', date: '2027-01-07', flights: [{ kind: 'night', takeoff: '22:40' }] },             // 7, 8
+    { id: '3', date: '2027-01-07', flights: [{ kind: 'night', landing: '01:10' }] },             // 7, 8
     { id: '4', date: '2027-01-15', standby: 'short', flights: [] },                             // weekend: 15, 16
     { id: '5', date: '2027-01-16', standby: 'short', flights: [{ kind: 'day' }] },               // 16, 17 -> 3 days in all
     { id: '6', date: '2027-01-11', flights: [] },                                               // nothing
