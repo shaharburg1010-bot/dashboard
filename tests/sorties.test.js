@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sortieStats, sortiePeriod, prunePast, toIsoDate, moveSortiesToArmy, dayPeriodName, SORTIE_GOALS, dayCredit, creditDates, lateTakeoff, normTime } from '../sorties.js';
+import { sortieStats, sortiePeriod, prunePast, toIsoDate, moveSortiesToArmy, dayPeriodName, SORTIE_GOALS, dayCredit, creditDates, creditShares, lateTakeoff, normTime } from '../sorties.js';
 import { diff } from '../model.js';
 import { sectionOfOp } from '../sections.js';
 
@@ -107,4 +107,19 @@ test('field card credit days: distinct dates covered; late night takeoff and eac
   assert.equal(r.credit, 6); assert.equal(r.standby, 2); assert.equal(r.goals.days, 45);
   assert.equal(r.flights, 4); assert.equal(r.night, 1); assert.equal(r.sim, 1);               // sortie counts unchanged
   assert.equal(sortieStats({ days }, new Date(2027, 0, 20), 1).credit, 2);
+});
+
+test('credit shares: a date shows its credit on one card, and the cards add up to the total', () => {
+  const days = [
+    { id: 't1', date: '2026-12-10', flights: [{ kind: 'day' }] },
+    { id: 't2', date: '2026-12-10', flights: [{ kind: 'night' }] },
+    { id: 't3', date: '2026-12-11', flights: [{ kind: 'day' }] },
+    { id: 's1', date: '2026-12-10', standby: 'short', flights: [] },
+    { id: 's2', date: '2026-12-11', standby: 'short', flights: [] },
+    { id: 'x', date: '2026-06-01', flights: [{ kind: 'day' }] },
+  ];
+  const sh = creditShares(days, '2.26');
+  assert.deepEqual(sh, { s1: 2, t1: 0, t2: 0, s2: 1, t3: 0 });
+  assert.equal(Object.values(sh).reduce((a, b) => a + b, 0), sortieStats({ days }, new Date(2026, 11, 15)).credit);
+  assert.deepEqual(creditShares([{ id: 'a', date: '2026-12-01', flights: [{ kind: 'day' }] }, { id: 'b', date: '2026-12-01', flights: [{ kind: 'sim' }] }], '2.26'), { a: 1, b: 0 });
 });

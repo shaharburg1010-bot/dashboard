@@ -43,6 +43,21 @@ export function creditDates(d) {
   }
   return span === 0 ? [] : span === 1 ? [d.date] : [d.date, nextIso(d.date)];
 }
+// How many credit days each entry adds to its period's total, so the cards add up to the total and a date
+// shows its credit on one card only: dates in order, and on the same date the entry covering more goes first.
+// -> { [id]: n } for entries of `periodName` (0 when everything it covers was already counted).
+export function creditShares(days, periodName) {
+  const list = (days || []).filter((d) => validIso(d.date) && dayPeriodName(d) === periodName)
+    .map((d, i) => ({ d, i, c: creditDates(d) }))
+    .sort((a, b) => (a.d.date < b.d.date ? -1 : a.d.date > b.d.date ? 1 : b.c.length - a.c.length || a.i - b.i));
+  const seen = new Set(), out = {};
+  for (const x of list) {
+    let n = 0;
+    for (const dt of x.c) if (!seen.has(dt)) { seen.add(dt); n++; }
+    out[x.d.id] = n;
+  }
+  return out;
+}
 // What one entry is worth on its own (shown on its card).
 export const dayCredit = (d) => (d && validIso(d.date) ? creditDates(d).length : creditDates(Object.assign({}, d, { date: '2000-01-01' })).length);
 

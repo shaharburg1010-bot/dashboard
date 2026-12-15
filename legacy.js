@@ -1784,23 +1784,29 @@
       var inP = window.__DASH__.dayPeriodName(d) === st.period.name;
       return inP || (!SRT_UI.back && !/^\d{4}-\d{2}-\d{2}$/.test(String(d.date||'')));
     }).sort(function(a,b){ return String(b.date||'') < String(a.date||'') ? -1 : String(b.date||'') > String(a.date||'') ? 1 : 0; });
-    html += '<div class="panel"><div class="panel-head"><h2>ימי אימון</h2><span class="badge">'+days.length+'</span></div>';
+    var shares = window.__DASH__.creditShares(s.days, st.period.name);
+    html += '<div class="panel"><div class="panel-head"><h2>ימי אימון וכוננות</h2><span class="badge">'+days.length+'</span></div>';
     html += '<div class="runs-form"><div class="runs-form-row"><input type="date" name="srtdate" value="'+todayIsoDate()+'" />'
-          + '<button type="button" data-action="srtaddday">+ הוסף יום אימון</button></div></div>';
+          + '<button type="button" data-action="srtaddday">+ הוסף יום אימון</button>'
+          + '<button type="button" data-action="srtaddday" data-standby="short">+ יום כוננות</button></div></div>';
     html += '<div class="panel-body">';
     if(!days.length) html += '<div class="hc-empty" style="padding:14px 18px;">אין ימי אימון בתקופה '+esc(st.period.name)+'. בחר תאריך למעלה ולחץ "+ הוסף יום אימון".</div>';
     days.forEach(function(d){
       html += '<div class="day-card srt-day">';
       html += '<div class="srt-head"><span class="srt-date inline-edit" contenteditable="plaintext-only" dir="ltr" spellcheck="false" data-inline="srtdate" data-srt="'+d.id+'" data-ph="תאריך">'+esc(srtDate(d.date))+'</span>'
             + (d.period ? '<span class="srt-out">נספר בתקופה '+esc(d.period)+'</span>' : '')
-            + '<button type="button" class="srt-standby'+(SRT_STANDBY[d.standby]?' on':'')+'" data-action="srtstandby" data-srt="'+d.id+'" title="אין / קצרה / ארוכה">'+(SRT_STANDBY[d.standby] || 'כוננות')+'</button>'
+            + ((d.flights||[]).length ? '' : '<button type="button" class="srt-standby'+(SRT_STANDBY[d.standby]?' on':'')+'" data-action="srtstandby" data-srt="'+d.id+'" title="קצרה / ארוכה / בלי כוננות">'+(SRT_STANDBY[d.standby] || 'כוננות')+'</button>')
+            + (shares[d.id] ? '<span class="srt-credit">'+(shares[d.id]===1?'יום זכאות אחד':shares[d.id]+' ימי זכאות')+'</span>' : '')
             + '<button type="button" class="del-ex-btn" data-action="srtdelday" data-srt="'+d.id+'" title="מחק את יום האימון">✕</button></div>';
+      var sbOnly = SRT_STANDBY[d.standby] && !(d.flights||[]).length;   // a standby day: no crew and no sortie buttons
+      if(!sbOnly){
       html += '<div class="srt-crew">';
       SRT_CREW.forEach(function(c){
         var v = d[c[0]] || '';
         html += '<div class="srt-crew-f"><span class="srt-lbl">'+c[1]+'</span><span class="inline-edit'+(v?'':' srt-empty')+'" contenteditable="plaintext-only" dir="rtl" spellcheck="false" data-inline="srtcrew" data-srt="'+d.id+'" data-f="'+c[0]+'" data-ph="—">'+esc(v)+'</span></div>';
       });
       html += '</div>';
+      }
       html += '<div class="srt-flights">';
       (d.flights||[]).forEach(function(f, i){
         var k = SRT_KIND[f.kind] ? f.kind : 'day';
@@ -1812,7 +1818,7 @@
       if(!(d.flights||[]).length) html += '<div class="srt-none">'+(SRT_STANDBY[d.standby] ? 'יום כוננות, בלי גיחות' : 'אין גיחות ביום הזה')+'</div>';
       html += '</div>';
       html += '<div class="srt-note-row"><span class="inline-edit inline-note srt-note'+(d.note?'':' is-empty')+'" contenteditable="plaintext-only" dir="rtl" spellcheck="false" data-inline="srtnote" data-srt="'+d.id+'" data-ph="הערה">'+esc(d.note||'')+'</span></div>';
-      html += '<div class="srt-add">'
+      if(!sbOnly) html += '<div class="srt-add">'
             + '<button type="button" data-action="srtaddfl" data-srt="'+d.id+'" data-kind="day">+ יום</button>'
             + '<button type="button" data-action="srtaddfl" data-srt="'+d.id+'" data-kind="night">+ לילה</button>'
             + '<button type="button" data-action="srtaddfl" data-srt="'+d.id+'" data-kind="sim">+ מאמן</button></div>';
@@ -1844,15 +1850,16 @@
     document.querySelectorAll('[data-action="srtper"]').forEach(function(btn){
       btn.addEventListener('click', function(){ SRT_UI.back = parseInt(btn.getAttribute('data-back'),10) || 0; render(); });
     });
-    var add = document.querySelector('[data-action="srtaddday"]');
-    if(add) add.addEventListener('click', function(){
+    document.querySelectorAll('[data-action="srtaddday"]').forEach(function(add){ add.addEventListener('click', function(){
       var inp = document.querySelector('input[name="srtdate"]');
       var iso = inp && inp.value ? inp.value : todayIsoDate();
       if(iso < window.__DASH__.keepFrom()){ alert('אפשר להוסיף רק ימים מהתקופה הנוכחית או מהקודמת.'); return; }
       SRT_UI.back = iso < srtStats(STATE, 0).period.start ? 1 : 0;
-      srtEnsure().days.push({id:'srt_'+Date.now()+'_'+Math.floor(Math.random()*1000), date:iso, copilot:'', captain:'', mm1:'', mm2:'', flights:[]});
+      var nd = {id:'srt_'+Date.now()+'_'+Math.floor(Math.random()*1000), date:iso, copilot:'', captain:'', mm1:'', mm2:'', flights:[]};
+      if(this.getAttribute('data-standby')) nd.standby = this.getAttribute('data-standby');
+      srtEnsure().days.push(nd);
       scheduleSave();
-    });
+    }); });
     document.querySelectorAll('[data-action="srtdelday"]').forEach(function(btn){
       btn.addEventListener('click', function(){
         var d = srtFind(btn.getAttribute('data-srt'));
