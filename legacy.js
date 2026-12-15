@@ -1794,7 +1794,6 @@
       html += '<div class="srt-head"><span class="srt-date inline-edit" contenteditable="plaintext-only" dir="ltr" spellcheck="false" data-inline="srtdate" data-srt="'+d.id+'" data-ph="תאריך">'+esc(srtDate(d.date))+'</span>'
             + (d.period ? '<span class="srt-out">נספר בתקופה '+esc(d.period)+'</span>' : '')
             + '<button type="button" class="srt-standby'+(SRT_STANDBY[d.standby]?' on':'')+'" data-action="srtstandby" data-srt="'+d.id+'" title="אין / קצרה / ארוכה">'+(SRT_STANDBY[d.standby] || 'כוננות')+'</button>'
-            + '<span class="srt-credit">'+window.__DASH__.dayCredit(d)+' ימי זכאות</span>'
             + '<button type="button" class="del-ex-btn" data-action="srtdelday" data-srt="'+d.id+'" title="מחק את יום האימון">✕</button></div>';
       html += '<div class="srt-crew">';
       SRT_CREW.forEach(function(c){
