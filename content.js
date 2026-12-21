@@ -8,6 +8,9 @@
 //       which budget bucket each spending category counts in; null = not in the budget; not listed = oneOff.
 //       finance.spending.budget.map still wins per category (older override).
 //       { "set": "finance.spending.buckets.map.AI וטוקנים", "value": "recurring" }
+//   finance.spending.yearly = [ { id, name, amount, renews: 'MM-DD' | 'YYYY-MM-DD', note } ]  (spending folder)
+//       charges that come once a year (subscriptions, insurance, licenses); the screen shows each one's monthly share.
+//       { "add": "finance.spending.yearly", "item": { "id": "m365", "name": "Microsoft 365", "amount": 429, "renews": "01-20" } }
 //   diet.mealTimes = ['בוקר', 'צהריים', 'ערב']    meal groups on the diet page (diet inbox folder)
 //       a meal whose cat is not listed still shows, after these.
 export const BUCKET_KEYS = ['food', 'recurring', 'oneOff', 'fun'];
@@ -47,6 +50,39 @@ export function bucketNames(spending) {
   const out = {};
   for (const k of BUCKET_KEYS) out[k] = n[k] ? String(n[k]) : BUCKET_DEFAULT_NAMES[k];
   return out;
+}
+
+// The next renewal on or after `today` (a Date) for 'MM-DD' or 'YYYY-MM-DD' (the year is ignored: it renews yearly).
+function nextRenewal(renews, today) {
+  const m = /^(?:\d{4}-)?(\d{1,2})-(\d{1,2})$/.exec(String(renews || '').trim());
+  if (!m) return null;
+  const mo = +m[1] - 1, d = +m[2];
+  if (mo < 0 || mo > 11 || d < 1 || d > 31) return null;
+  const t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  let n = new Date(t0.getFullYear(), mo, d);
+  if (n < t0) n = new Date(t0.getFullYear() + 1, mo, d);
+  return n;
+}
+const pad2 = (x) => String(x).padStart(2, '0');
+// -> { items: [{ id, name, amount, monthly, next: 'YYYY-MM-DD'|null, days|null, note }], yearTotal, monthTotal }
+//    sorted by the nearest renewal; items with no valid date last.
+export function yearlyItems(spending, today) {
+  const now = today || new Date();
+  const list = Array.isArray(spending && spending.yearly) ? spending.yearly : [];
+  const items = list.filter((x) => x && x.name).map((x) => {
+    const amount = Number(x.amount) || 0;
+    const n = nextRenewal(x.renews, now);
+    const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    return {
+      id: String(x.id || x.name), name: String(x.name), amount, monthly: amount / 12,
+      next: n ? n.getFullYear() + '-' + pad2(n.getMonth() + 1) + '-' + pad2(n.getDate()) : null,
+      days: n ? Math.round((n - t0) / 86400000) : null,
+      note: x.note ? String(x.note) : '',
+    };
+  });
+  items.sort((a, b) => (a.days == null ? 1e9 : a.days) - (b.days == null ? 1e9 : b.days));
+  const yearTotal = items.reduce((a, x) => a + x.amount, 0);
+  return { items, yearTotal, monthTotal: yearTotal / 12 };
 }
 
 // Meal groups in order: diet.mealTimes, then any other cat used by a meal.

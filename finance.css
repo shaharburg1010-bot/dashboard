@@ -277,3 +277,6 @@
   .fb-acts td.fb-plan-st { grid-column: 1 / -1; color: var(--text-muted); font-size: 13px; }
   .fb-acts td[data-l=""]::before { content: none; }
 }
+
+/* yearly charges tile */
+.fb-yr-soon { color: var(--fb-text); font-weight: 600; }

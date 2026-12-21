@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { longFunds, longTotal, fundReturn, bucketOf, bucketNames, mealTimes } from '../content.js';
+import { longFunds, longTotal, fundReturn, bucketOf, bucketNames, mealTimes, yearlyItems } from '../content.js';
 import { applyChanges } from '../inbox.js';
 import { diff } from '../model.js';
 import { sectionOfOp } from '../sections.js';
@@ -49,4 +49,25 @@ test('the new fields sync in their own areas', () => {
   assert.equal(by['finance.longFunds'], 'finance');
   assert.equal(by['finance.spending'], 'spending');
   assert.equal(by['diet.mealTimes'], 'diet');
+});
+
+test('yearly items: monthly share, next renewal, sorted by nearest', () => {
+  const sp = { yearly: [
+    { id: 'a', name: 'א', amount: 1200, renews: '06-01' },
+    { id: 'b', name: 'ב', amount: 429, renews: '01-20' },
+    { id: 'c', name: 'ג', amount: 120, renews: '2025-12-21' },
+    { id: 'd', name: 'ד', amount: 60, renews: 'later' },
+    { amount: 5 },
+  ] };
+  const r = yearlyItems(sp, new Date(2026, 11, 21));
+  assert.deepEqual(r.items.map((x) => x.id), ['c', 'b', 'a', 'd']);
+  assert.equal(r.items[0].next, '2026-12-21');
+  assert.equal(r.items[0].days, 0);
+  assert.equal(r.items[1].next, '2027-01-20');
+  assert.equal(r.items[1].days, 30);
+  assert.equal(r.items[1].monthly, 429 / 12);
+  assert.equal(r.items[3].next, null);
+  assert.equal(r.yearTotal, 1809);
+  assert.equal(r.monthTotal, 1809 / 12);
+  assert.deepEqual(yearlyItems({}, new Date()).items, []);
 });

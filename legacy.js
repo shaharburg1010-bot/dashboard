@@ -947,11 +947,29 @@
       + '<div><div class="fb-kpi-sub">מול התקציב</div><div class="fb-now-n '+(tot>plan?'down':'up')+'">'+spMoney(plan - tot)+'</div></div></div>'
       + '<div class="fb-kpi-sub">לפי '+full.map(function(m){ return esc(m.label||m.id); }).join(', ')+(full.length<3?' (עוד אין 3 חודשים מלאים)':'')+'</div>';
   }
+  // Tile 4 — charges that come once a year (finance.spending.yearly), in the budget tile's style:
+  // each item's monthly share, and a bar of how much of its year has passed until the next renewal.
+  function spYearlyHTML(sp){
+    var r = CT().yearlyItems(sp, new Date());
+    if(!r.items.length) return '';
+    var rows = r.items.map(function(x){
+      var soon = x.days != null && x.days <= 30;
+      var w = x.days != null ? Math.max(0, Math.min(1, 1 - x.days/365))*100 : 0;
+      var when = x.next ? 'חידוש '+(+x.next.slice(8,10))+'.'+(+x.next.slice(5,7))+' · '+(x.days===0 ? 'היום' : 'בעוד '+x.days+' ימים') : 'אין תאריך חידוש';
+      return '<div class="fb-bud2"><div class="fb-bud2-top"><span class="fb-bud2-l">'+esc(x.name)+'</span>'
+        + '<span class="fb-bud2-n">'+spMoney(x.monthly)+'<span class="fb-dim"> בחודש</span></span></div>'
+        + '<div class="fb-bar fb-bar2"><i style="width:'+w.toFixed(1)+'%;background:'+FB.cyan+'"></i></div>'
+        + '<div class="fb-bud2-left"><span'+(soon?' class="fb-yr-soon"':'')+'>'+when+'</span> · '+spMoney(x.amount)+' בשנה'+(x.note?' · '+esc(x.note):'')+'</div></div>';
+    }).join('');
+    return fbTile('fb-span4', 'הוצאות שנתיות', rows
+      + '<div class="fb-now"><div><div class="fb-kpi-sub">בחודש</div><div class="fb-now-n">'+spMoney(r.monthTotal)+'</div></div>'
+      + '<div><div class="fb-kpi-sub">בשנה</div><div class="fb-now-n">'+spMoney(r.yearTotal)+'</div></div></div>');
+  }
   function spendingHTML(f){
     var sp = f.spending;
     var html = '<div class="fb-subhead fb-span12"><h2>הוצאות</h2>'+(sp&&sp.asOf?'<span class="fb-asof">עודכן '+esc(sp.asOf)+'</span>':'')+'</div>';
     if(!sp || !sp.months || !sp.months.length || !sp.budget){
-      return html + fbTile('fb-span12', '', '<div class="fb-empty">עוד אין ניתוח. שלח ל-Claude את תדפיסי הבנק והאשראי של החודש.</div>');
+      return html + fbTile('fb-span12', '', '<div class="fb-empty">עוד אין ניתוח. שלח ל-Claude את תדפיסי הבנק והאשראי של החודש.</div>') + (sp ? spYearlyHTML(sp) : '');
     }
     SP_DATA = sp; SP_BUCKET_NAMES = CT().bucketNames(sp);
     var bud = sp.budget, cur = sp.months[sp.months.length-1];
@@ -962,6 +980,7 @@
     var more = (sp.insights||[]).filter(function(x){ return x.status !== 'done'; }).map(function(x){ return [x.title||'', (x.text||'') + (x.saving ? ' (חיסכון ₪'+Math.round(x.saving)+' בחודש)' : '')]; })
       .concat((sp.trends||[]).map(function(t){ return [(t.dir==='up'?'▲':(t.dir==='down'?'▼':'●')), t.text||'']; }))
       .concat(sp.source ? [['מקור', sp.source]] : []);
+    html += spYearlyHTML(sp);
     if(more.length) html += '<div class="fb-span12">' + fbDetails(more, 'המלצות ומגמות') + '</div>';
     return html;
   }
