@@ -67,6 +67,14 @@ The finance page is the exception to folding (Shahar, 23.12.2026): everything th
 and there is no prose or principles, only what there is and the planned actions (`financePlanHTML`).
 The price levels of a stock are part of its row in the portfolio (`holdRowFn`): one line per paper (today, total, price, value, share), and a tap opens the entry price, gain and levels. This is the only fold on the page.
 
+## Rules of use (user test of 24.12.2026)
+- Nothing disappears without a way back: every delete, "done" or one-tap add goes through `removeWithUndo` or `toast(text, 'ביטול', fn)`.
+  Undo puts back only that item, never a saved copy of the whole state (a sync may have brought newer data).
+- A redraw never loses what is being typed: open "+ ..." forms and the fields in `KEEP_FIELDS` are restored by `render`. A commit on blur goes through `onLeave`,
+  so the tap that left the field still works.
+- After "הוסף" call `formDone`: the form stays open and empty. A missing field is marked with `badField`, never ignored silently.
+- An item that lands on another page says so (`wentTo`).
+
 ## Changing a screen: the steps
 1. `cd ~/dashboard && git pull`
 2. Make the change. Keep it small.

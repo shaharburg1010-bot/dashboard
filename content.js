@@ -129,7 +129,20 @@ export function mealTimes(diet) {
 // (a book, a drill): it shows with the tasks, not under finance (Shahar, 23.12.2026).
 export function isMoneyDebt(d) {
   const s = String((d && d.item) || '').trim();
-  return /[\d][\d,.]*\s*(₪|\$|€|ש["״]ח|שקל)|[₪$€]\s*\d/.test(s) || /^\D{0,2}[\d,.]+$/.test(s);
+  return /[\d][\d,.]*\s*(₪|\$|€|ש["״]ח|שקל|דולר|יורו)|[₪$€]\s*\d/.test(s) || /^\D{0,2}[\d,.]+$/.test(s);
+}
+
+// What the debts add up to, each currency on its own (no conversion). One sum per debt: its first one.
+export function debtSums(list) {
+  const out = { ils: 0, usd: 0, eur: 0 };
+  for (const d of list || []) {
+    const s = String((d && d.item) || '');
+    const m = /([₪$€])?\s*(\d[\d,]*(?:\.\d+)?)\s*(₪|\$|€|ש["״]ח|שקל|דולר|יורו|$)/.exec(s);
+    if (!m || (!m[1] && !m[3] && !/^\D{0,2}[\d,.]+$/.test(s.trim()))) continue;
+    const sign = m[1] || m[3];
+    out[/\$|דולר/.test(sign) ? 'usd' : /€|יורו/.test(sign) ? 'eur' : 'ils'] += Number(m[2].replace(/,/g, ''));
+  }
+  return out;
 }
 
 export function documentGroups(state) {

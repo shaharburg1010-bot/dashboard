@@ -263,7 +263,7 @@ async function updateStatus() {
   else if (pending) { text = `${pending} ממתינים`; cls = 'warn'; }
   else if (syncState === 'ok') { text = 'מסונכרן ✓'; cls = 'ok'; }
   else { text = 'לא סונכרן'; cls = 'warn'; }
-  for (const el of document.querySelectorAll('[data-sync-status]')) { el.textContent = text; el.className = 'sync-pill ' + cls; }
+  for (const el of document.querySelectorAll('[data-sync-status]')) { el.textContent = cls === 'ok' && el.id === 'syncPill' ? '✓' : text; el.title = text; el.className = 'sync-pill ' + cls; }
   const last = await store.getMeta('lastSync');
   if ($('syncLast')) $('syncLast').textContent = last ? 'סנכרון אחרון: ' + new Date(last).toLocaleString('he-IL') : 'עדיין לא סונכרן';
   if ($('syncBridge')) {

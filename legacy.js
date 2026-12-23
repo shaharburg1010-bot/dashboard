@@ -371,7 +371,7 @@
           });
         }).catch(function(err){
           var code = err && err.code ? err.code : 'שגיאה';
-          resultsEl.innerHTML = '<div class="cal-empty">שגיאה בחיפוש ('+esc(code)+').</div>';
+          resultsEl.innerHTML = '<div class="cal-empty">'+(code === 'needs_reauth' ? 'אין כרגע חיבור ליומן Google במכשיר הזה.' : code === 'offline' ? 'אין רשת.' : 'החיפוש ביומן נכשל ('+esc(code)+').')+'</div>';
         });
       });
     };
@@ -451,13 +451,13 @@
     return out;
   }
 
-  function sumDebtAmount(list){
-    var total = 0;
-    list.forEach(function(d){
-      var m = String(d.item).match(/([\d,]+)(?:\.\d+)?\s*(?:₪|ש["״]ח|שקל|$)/);
-      if(m){ total += parseInt(m[1].replace(/,/g,''),10); }
-    });
-    return total;
+  function sumDebtAmount(list){ return window.__DASH__.content.debtSums(list).ils; }
+  // The sum in shekels, and next to it debts written in dollars or euros (they are not converted).
+  function debtSumText(list){
+    var s = window.__DASH__.content.debtSums(list), more = [];
+    if(s.usd) more.push('$' + s.usd.toLocaleString('en-US'));
+    if(s.eur) more.push('€' + s.eur.toLocaleString('en-US'));
+    return (s.ils || !more.length ? [fmt(s.ils)] : []).concat(more).join(' + ');
   }
 
   function homeDebtsCard(state){
@@ -577,15 +577,15 @@
     var nowT = C.tasksNow(state.tasks, iso, 1);
     html += hArea('a-tasks', 'tasks', 'משימות', '#tasks', 'כל ה-'+tasksHere(state).length,
       '<div class="h-box">'+(nowT.length
-        ? nowT.map(function(t){ var d = C.dueLabel(t.due, iso); return '<a class="h-task" href="#tasks"><i aria-hidden="true"></i><span>'+esc(t.text)+'</span>'+(d ? '<em class="num">'+d+'</em>' : '')+'</a>'; }).join('')
+        ? nowT.map(function(t){ var d = C.dueLabel(t.due, iso); return '<div class="h-task h-todo"><button type="button" data-action="homedone" data-task="'+t.id+'" aria-label="בוצע: '+esc(t.text)+'"><i aria-hidden="true"></i></button><a href="#tasks"><span>'+esc(t.text)+'</span>'+(d ? '<em class="num'+(t.due < iso ? ' is-late' : '')+'">'+d+'</em>' : '')+'</a></div>'; }).join('')
         : '<a class="h-task" href="#tasks"><span>אין משימות להיום</span></a>')+'</div>');
 
     // 2. Money: investments, the three ranges, debts
     var f = state.finance || {};
     // One tile for each side: the sum in shekels. Borrowed things are on the tasks page.
     var debtTile = function(label, dir){
-      var list = state.debts.filter(function(d){ return d.direction===dir && C.isMoneyDebt(d); }), sum = sumDebtAmount(list);
-      return '<a class="h-debt" href="#debts"><span>'+label+'</span><b class="num">'+(sum || !list.length ? fmt(sum) : list.length===1 ? 'חוב אחד' : list.length+' חובות')+'</b></a>'; };
+      var list = state.debts.filter(function(d){ return d.direction===dir && C.isMoneyDebt(d); }), sum = debtSumText(list);
+      return '<a class="h-debt" href="#debts"><span>'+label+'</span><b class="num">'+(sum !== fmt(0) || !list.length ? sum : list.length===1 ? 'חוב אחד' : list.length+' חובות')+'</b></a>'; };
     html += hArea('a-money', 'money', 'כסף', '#finance', 'לפיננסים',
       '<a class="h-money" href="#finance"><span class="h-total num">'+fmt(investmentsTotal(f))+'</span><span class="h-ranges">'
       + [['קצר',shortTotal(f)],['בינוני',mediumTotal(f)],['ארוך',longTotal(f)]].map(function(r){ return '<span>'+r[0]+'<b class="num">'+fmt(r[1])+'</b></span>'; }).join('')
@@ -697,8 +697,13 @@
   function deleteExercise(dayId, idx){
     var d = STATE.sports.days.find(function(x){return x.id===dayId;});
     if(!d) return;
-    d.exercises.splice(idx, 1);
+    var gone = d.exercises.splice(idx, 1)[0];
     scheduleSave();
+    if(gone) toast('נמחק: ' + shortText(gone.name), 'ביטול', function(){
+      var d2 = STATE.sports.days.find(function(x){return x.id===dayId;});
+      if(!d2) return;
+      d2.exercises.splice(Math.min(idx, d2.exercises.length), 0, gone); scheduleSave();
+    });
   }
 
   /* Keeps a day's "lastDone" label in sync with its most recent workoutLog
@@ -730,9 +735,8 @@
 
   function deleteWorkoutLogEntry(id){
     var entry = (STATE.sports.workoutLog||[]).find(function(w){return w.id===id;});
-    STATE.sports.workoutLog = (STATE.sports.workoutLog||[]).filter(function(w){return w.id!==id;});
-    if(entry) refreshDayLastDone(entry.dayId);
-    scheduleSave();
+    if(entry) removeWithUndo(function(){ return STATE.sports.workoutLog; }, function(l){ STATE.sports.workoutLog = l; }, function(w){ return w.id===id; },
+      'נמחק: ' + entry.dayName + ', ' + entry.date, function(){ refreshDayLastDone(entry.dayId); });
   }
 
   function updateWorkoutLogDate(id, dateStr){
@@ -1342,8 +1346,8 @@
   function debtsPageHTML(state){
     var C = window.__DASH__.content;
     var group = function(dir, cls, title){
-      var list = state.debts.filter(function(d){ return d.direction===dir && C.isMoneyDebt(d); }), sum = sumDebtAmount(list);
-      return '<section class="h-area '+cls+'"><div class="h-area-head"><h2>'+title+'</h2>'+(sum ? '<b class="debt-sum num">'+fmt(sum)+'</b>' : '')+'</div><div class="h-box">'
+      var list = state.debts.filter(function(d){ return d.direction===dir && C.isMoneyDebt(d); }), sum = debtSumText(list);
+      return '<section class="h-area '+cls+'"><div class="h-area-head"><h2>'+title+'</h2>'+(sum !== fmt(0) ? '<b class="debt-sum num">'+sum+'</b>' : '')+'</div><div class="h-box">'
         + (list.length ? list.map(debtItemHTML).join('') : '<div class="h-task"><span>אין כרגע</span></div>')+'</div></section>';
     };
     var html = '<div class="page-head"><h1>חובות</h1></div><div class="h-areas debts">'
@@ -1353,16 +1357,8 @@
   }
 
   /* ---------- LEISURE PAGE ----------
-     notePlaceholder is set only for the books section: Shahar wants every
-     book to carry its author's name, but doesn't always know it himself —
-     so the field is optional to type into. Whenever it's left blank on add
-     or edit, Claude looks up the author automatically (via the page's own
-     "ask Claude" capability) and fills it in a moment later — no blocking,
-     no required field. While that's in flight the item shows a "מחפש
-     מחבר/ת…" placeholder; if Claude can't identify it confidently, it's
-     flagged so Shahar can fill it in by hand. Movies/travel have no note
-     field at all. */
-  function leisureListHTML(sectionKey, title, addPlaceholder, notePlaceholder, items, emptyMsg, autoFillNote, hasTamarMarker){
+     notePlaceholder: the label of the second field (a book's author, a note), or null when there is none. */
+  function leisureListHTML(sectionKey, title, addPlaceholder, notePlaceholder, items, emptyMsg, hasTamarMarker){
     var key = 'lz:'+sectionKey;
     var html = '<div class="panel leisure-section-group'+editCls(key)+'" data-section="'+sectionKey+'"'+foldAttr(key)+'>'
               + '<div class="panel-head"><span class="leisure-sec-drag" aria-hidden="true">⠿</span><h2>'+esc(title)+'</h2><span class="badge">'+items.length+'</span></div>';
@@ -1374,12 +1370,9 @@
       items.forEach(function(it){
         var noteHTML = '';
         if(notePlaceholder){
-          var ph = notePlaceholder, extraCls = '';
-          if(!it.note && it.authorPending){ ph = 'מחפש מחבר/ת…'; extraCls = ' pending'; }
-          else if(!it.note && it.authorUnknown){ ph = 'מחבר/ת לא זוהתה — לחצו כאן כדי להוסיף'; extraCls = ' warn'; }
-          var showAlways = !!it.note || it.authorPending || it.authorUnknown;
-          noteHTML = '<span class="leisure-note inline-edit inline-note'+extraCls+(showAlways?'':' is-empty')+'" contenteditable="plaintext-only" dir="rtl" spellcheck="false"'
-                   + ' data-inline="leisurenote" data-section="'+sectionKey+'" data-item="'+it.id+'" data-autofill="'+(autoFillNote?'1':'0')+'" data-ph="'+esc(ph)+'">'+esc(it.note||'')+'</span>';
+          var ph = notePlaceholder;
+          noteHTML = '<span class="leisure-note inline-edit inline-note'+(it.note?'':' is-empty')+'" contenteditable="plaintext-only" dir="rtl" spellcheck="false"'
+                   + ' data-inline="leisurenote" data-section="'+sectionKey+'" data-item="'+it.id+'" data-ph="'+esc(ph)+'">'+esc(it.note||'')+'</span>';
         }
         var tamarBtnHTML = hasTamarMarker
           ? '<button class="tamar-btn '+(it.tamarLikes?'on':'')+'" data-action="toggletamar" data-section="'+sectionKey+'" data-item="'+it.id+'" title="גם תמר אוהבת את זה">'+(it.tamarLikes?'●':'○')+'</button>'
@@ -1400,7 +1393,7 @@
           + addFold(esc(addPlaceholder.replace('…','')), '<div class="add-task-panel"><div class="add-task-row">'
           + '<input type="text" name="txt" placeholder="'+esc(addPlaceholder.replace('…',''))+'" />'
           + (notePlaceholder ? '<input type="text" name="note" placeholder="'+esc(notePlaceholder)+'" />' : '')
-          + '<button data-action="addleisure" data-section="'+sectionKey+'" data-hasnote="'+(notePlaceholder?'1':'0')+'" data-autofill="'+(autoFillNote?'1':'0')+'">הוסף</button></div></div>')
+          + '<button data-action="addleisure" data-section="'+sectionKey+'" data-hasnote="'+(notePlaceholder?'1':'0')+'">הוסף</button></div></div>')
           + (items.length ? editBtn(key) : '')+'</div></div>';
     return html;
   }
@@ -1420,59 +1413,16 @@
     var html = backLink();
     html += '<div class="page-head"><h1>פנאי</h1></div>';
     var sectionDefs = {
-      books: leisureListHTML('books', 'ספרים לקריאה', 'ספר חדש…', 'שם המחבר/ת (אם לא ידוע — השאירו ריק)', lz.books||[], 'אין ספרים ברשימה כרגע', true),
-      movies: leisureListHTML('movies', 'סרטים שמעניינים', 'סרט חדש…', null, lz.movies||[], 'אין סרטים ברשימה כרגע', false),
-      travel: leisureListHTML('travel', 'רעיונות לטיולים', 'רעיון טיול חדש…', null, lz.travel||[], 'אין רעיונות טיול ברשימה כרגע', false),
-      learning: leisureListHTML('learning', 'נושאים ללמידה', 'נושא חדש…', 'הערות (לא חובה)', lz.learning||[], 'אין נושאים ברשימה כרגע', false),
-      cooking: leisureListHTML('cooking', 'בישול', 'מתכון חדש…', 'הערה (לא חובה)', lz.cooking||[], 'אין מתכונים ברשימה כרגע', false, true)
+      books: leisureListHTML('books', 'ספרים לקריאה', 'ספר חדש…', 'שם המחבר/ת', lz.books||[], 'אין ספרים ברשימה כרגע'),
+      movies: leisureListHTML('movies', 'סרטים שמעניינים', 'סרט חדש…', null, lz.movies||[], 'אין סרטים ברשימה כרגע'),
+      travel: leisureListHTML('travel', 'רעיונות לטיולים', 'רעיון טיול חדש…', null, lz.travel||[], 'אין רעיונות טיול ברשימה כרגע'),
+      learning: leisureListHTML('learning', 'נושאים ללמידה', 'נושא חדש…', 'הערות (לא חובה)', lz.learning||[], 'אין נושאים ברשימה כרגע'),
+      cooking: leisureListHTML('cooking', 'בישול', 'מתכון חדש…', 'הערה (לא חובה)', lz.cooking||[], 'אין מתכונים ברשימה כרגע', true)
     };
     html += '<div id="leisure-sections">';
     getLeisureSectionOrder(state).forEach(function(key){ html += sectionDefs[key]; });
     html += '</div>';
     return html;
-  }
-
-  /* Asks Claude (via the page's own "sample" capability) to identify a
-     book's author when Shahar leaves the author field blank on add/edit.
-     Runs on its own, independent of any particular open tab — updates
-     STATE and publishes a new version once it has an answer (or gives
-     up). Re-checks the item by id (and that it's still "pending") both
-     before and after the async call, so a manual edit or delete that
-     happens while this is in flight is never clobbered. */
-  function lookupBookAuthor(section, id){
-    function getItem(){
-      return ((STATE.leisure && STATE.leisure[section]) || []).find(function(x){return x.id===id;});
-    }
-    (async function(){
-      var sample = null;
-      try{ sample = await claude.use('sample'); }catch(e){}
-      var it = getItem();
-      if(!it || !it.authorPending) return;
-      if(!sample){
-        it.authorPending = false;
-        it.authorUnknown = true;
-        scheduleSave();
-        return;
-      }
-      try{
-        var res = await sample('מהו שם המחבר/ת של הספר "'+it.text+'"? השב אך ורק בשם המחבר/ת המלא (בעברית אם יש לו שם מוכר בעברית), בלי מילים נוספות ובלי סימני פיסוק מיותרים. אם אינך מזהה את הספר הזה בביטחון סביר, השב בדיוק במילה הזו: לא ידוע');
-        var ans = ((res && res.text) || '').trim();
-        it = getItem();
-        if(!it || !it.authorPending) return;
-        if(ans && ans !== 'לא ידוע' && ans.length <= 60 && ans.indexOf('\n')===-1){
-          it.note = ans;
-          it.authorPending = false;
-          delete it.authorUnknown;
-        } else {
-          it.authorPending = false;
-          it.authorUnknown = true;
-        }
-      }catch(e){
-        it = getItem();
-        if(it && it.authorPending){ it.authorPending = false; it.authorUnknown = true; }
-      }
-      scheduleSave();
-    })();
   }
 
   /* ---------- SPORTS PAGE ---------- */
@@ -1550,7 +1500,7 @@
     var out = [];
     var today = new Date(); today.setHours(0,0,0,0);
     for(var i=numDays-1;i>=0;i--){
-      var d = new Date(today.getTime() - i*24*3600*1000);
+      var d = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);   // calendar days: a clock change makes a day of 23 or 25 hours
       out.push({
         key: d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(),
         label: d.getDate()+'.'+(d.getMonth()+1),
@@ -1678,6 +1628,7 @@
     return mm + ':' + (ss<10?'0':'') + ss + ' דק׳/ק״מ';
   }
 
+  function heDay(iso){ var p = iso.split('-'); return parseInt(p[2],10)+'.'+parseInt(p[1],10)+'.'+p[0]; }
   function todayIsoDate(){
     var now = new Date();
     var mm = (now.getMonth()+1); var dd = now.getDate();
@@ -1897,6 +1848,9 @@
       var nd = {id:'srt_'+Date.now()+'_'+Math.floor(Math.random()*1000), date:iso, copilot:'', captain:'', mm1:'', mm2:'', flights:[]};
       if(this.getAttribute('data-standby')) nd.standby = this.getAttribute('data-standby');
       OPEN_FOLDS['srt:'+iso] = true; OPEN_FOLDS['srt:older'] = true;
+      var d0 = this.closest('.add-fold'); if(d0) d0.open = false;
+      // The day is already there and empty: open it instead of adding a second one.
+      if(!nd.standby && srtEnsure().days.some(function(x){ return x.date === iso; })){ render(); toast('היום הזה כבר ברשימה'); return; }
       srtEnsure().days.push(nd);
       scheduleSave();
     }); });
@@ -1955,8 +1909,12 @@
     document.querySelectorAll('[data-action="srtdelfl"]').forEach(function(btn){
       btn.addEventListener('click', function(){
         var d = srtFind(btn.getAttribute('data-srt')); if(!d) return;
-        d.flights.splice(parseInt(btn.getAttribute('data-fl'),10), 1);
+        var at = parseInt(btn.getAttribute('data-fl'),10), gone = d.flights.splice(at, 1)[0];
         scheduleSave();
+        if(gone) toast('הגיחה נמחקה', 'ביטול', function(){
+          var d2 = srtFind(d.id); if(!d2) return;
+          d2.flights = d2.flights || []; d2.flights.splice(Math.min(at, d2.flights.length), 0, gone); scheduleSave();
+        });
       });
     });
   }
@@ -2078,8 +2036,19 @@
   function bindPlants(){
     if(!document.querySelector('.plt-grid')) return;
     var A = pltApi(), today = todayIsoDate();
+    // Only the last watering is kept, so undo brings back the date that was there before.
+    var water = function(ids, text){
+      var was = {}, log = pltLog(STATE);
+      ids.forEach(function(id){ was[id] = log[id]; log = A.recordWatering(log, id, today); });
+      pltSetLog(log); scheduleSave();
+      toast(text, 'ביטול', function(){
+        var l = Object.assign({}, pltLog(STATE));
+        ids.forEach(function(id){ if(was[id]) l[id] = was[id]; else delete l[id]; });
+        pltSetLog(l); scheduleSave();
+      });
+    };
     document.querySelectorAll('[data-action="pltwater"]').forEach(function(btn){
-      btn.addEventListener('click', function(){ pltSetLog(A.recordWatering(pltLog(STATE), btn.getAttribute('data-plant'), today)); scheduleSave(); });
+      btn.addEventListener('click', function(){ water([btn.getAttribute('data-plant')], 'נרשמה השקיה'); });
     });
     document.querySelectorAll('[data-action="pltundo"]').forEach(function(btn){
       btn.addEventListener('click', function(){
@@ -2089,9 +2058,8 @@
     });
     var all = document.querySelector('[data-action="pltall"]');
     if(all) all.addEventListener('click', function(){
-      var log = pltLog(STATE);
-      A.dueToday(A.plantList(STATE), log, today).forEach(function(p){ log = A.recordWatering(log, p.id, today); });
-      pltSetLog(log); scheduleSave();
+      var ids = A.dueToday(A.plantList(STATE), pltLog(STATE), today).map(function(p){ return p.id; });
+      water(ids, ids.length === 1 ? 'נרשמה השקיה' : 'נרשמה השקיה ל-' + ids.length + ' צמחים');
     });
   }
 
@@ -2153,6 +2121,8 @@
   /* --- page --- */
   function dietPageHTML(state){
     var dd = dietData(state), today = dietToday();
+    // A new day starts on today, also when the app stayed open since yesterday: food must not land on the wrong day.
+    if(DIET_UI.today !== today){ DIET_UI.today = today; DIET_UI.sel = null; DIET_UI.weekOff = 0; }
     var sunday = dietAddDays(dietSunday(today), DIET_UI.weekOff*7), saturday = dietAddDays(sunday, 6);
     if(!DIET_UI.sel || DIET_UI.sel < sunday || DIET_UI.sel > saturday) DIET_UI.sel = DIET_UI.weekOff===0 ? today : sunday;
     var ae = document.activeElement;
@@ -2537,13 +2507,14 @@
     item.date = DIET_UI.sel || dietToday();
     d.log = (d.log||[]).concat([item]);
     scheduleSave();
+    return item.id;
   }
   function dietCommit(fav){
     var P = DIET_UI.pending;
     if(!P) return;
     var ck = document.getElementById('dz-ck'), cp = document.getElementById('dz-cp');
     var k = parseFloat(ck && ck.value), p = parseFloat(cp && cp.value);
-    if(isNaN(k)){ if(ck) ck.focus(); return; }
+    if(isNaN(k)){ badField(ck); return; }
     if(isNaN(p)) p = 0;
     var name = ((document.getElementById('dz-cn')||{}).value||'').trim() || P.text || 'מנה';
     var item = {text: name, kcal: Math.round(k), protein: Math.round(p), src: P.g ? 'ai' : (P.known ? 'known' : 'manual')};
@@ -2553,10 +2524,17 @@
     if(okEl && okEl.checked) item.ok = true;
     if(fav){
       var d = dietEnsure();
-      d.foods = (d.foods||[]).concat([{id: 'df_'+Date.now(), text: name, kcal: item.kcal, protein: item.protein}]);
+      // The same name again updates the fixed food instead of adding a second one.
+      var same = (d.foods||[]).find(function(x){ return dietNorm(x.text) === dietNorm(name); });
+      if(same){ same.kcal = item.kcal; same.protein = item.protein; }
+      else d.foods = (d.foods||[]).concat([{id: 'df_'+Date.now(), text: name, kcal: item.kcal, protein: item.protein}]);
     }
     DIET_UI.pending = null; DIET_UI.draft = ''; DIET_UI.seq++;
     dietAdd(item);
+  }
+  function dietRemove(coll, id, label){
+    var x = (dietEnsure()[coll]||[]).find(function(y){ return y.id === id; }) || {};
+    removeWithUndo(function(){ return dietEnsure()[coll]; }, function(l){ dietEnsure()[coll] = l; }, function(y){ return y.id === id; }, x.text ? label + ': ' + shortText(x.text) : label);
   }
   function dietVal(id){ var el = document.getElementById(id); return el ? el.value.trim() : ''; }
 
@@ -2582,24 +2560,29 @@
     }
     else if(a === 'food' || a === 'meal'){
       var src = (a === 'food' ? dd.foods : dd.meals).find(function(x){ return x.id === v; });
-      if(src) dietAdd({text: src.text, kcal: src.kcal, protein: src.protein, src: a});
+      if(src){
+        var nid = dietAdd({text: src.text, kcal: src.kcal, protein: src.protein, src: a});
+        toast('נוסף: ' + shortText(src.text), 'ביטול', function(){ d = dietEnsure(); d.log = (d.log||[]).filter(function(x){ return x.id !== nid; }); scheduleSave(); });
+      }
     }
-    else if(a === 'del'){ d = dietEnsure(); d.log = (d.log||[]).filter(function(x){ return x.id !== v; }); scheduleSave(); }
+    else if(a === 'del') dietRemove('log', v, 'נמחק');
     else if(a === 'ans'){ if(P && P.opts) dietRun(P.text, P.img, P.opts[+v]); }
     else if(a === 'guess'){ if(P) dietRun(P.text, P.img, null, true); }
     else if(a === 'cancel'){ DIET_UI.seq++; DIET_UI.pending = null; dietPaintConfirm(); }
     else if(a === 'add' || a === 'fav'){ dietCommit(a === 'fav'); }
     else if(a === 'wsave'){
       var w = parseFloat(dietVal('dz-w'));
-      if(isNaN(w) || w < 30 || w > 250) return;
+      if(isNaN(w) || w < 30 || w > 250){ badField(document.getElementById('dz-w'), 'משקל בק״ג, למשל 77.5'); return; }
+      var lastW = dd.weights[dd.weights.length-1];
+      if(lastW && Math.abs(w - lastW.kg) > 8 && !confirm(w + ' ק״ג? בשקילה הקודמת היה ' + lastW.kg.toFixed(1) + '.')) return;
       var sun = dietSunday(dietToday()), id = 'w_'+sun;
       d = dietEnsure();
       var ws = (d.weights||[]).filter(function(x){ return x.id !== id; });
       ws.push({id: id, date: sun, kg: Math.round(w*10)/10});
       ws.sort(function(x, y){ return x.date < y.date ? -1 : 1; });
-      d.weights = ws; scheduleSave();
+      d.weights = ws; scheduleSave(); toast('המשקל נשמר');
     }
-    else if(a === 'delw'){ d = dietEnsure(); d.weights = (d.weights||[]).filter(function(x){ return x.id !== v; }); scheduleSave(); }
+    else if(a === 'delw') dietRemove('weights', v, 'השקילה נמחקה');
     else if(a === 'savetargets'){
       var tk = parseFloat(dietVal('dz-tk')), tp = parseFloat(dietVal('dz-tp')), tg = parseFloat(dietVal('dz-tg'));
       d = dietEnsure();
@@ -2607,7 +2590,7 @@
       if(!isNaN(tk) && tk > 0) st.kcal = tk;
       if(!isNaN(tp) && tp > 0) st.protein = tp;
       if(!isNaN(tg) && tg > 0) st.goal = tg;
-      d.stats = st; scheduleSave();
+      d.stats = st; scheduleSave(); toast('היעדים נשמרו');
     }
     else if(a === 'savekeys'){
       var msg = document.getElementById('dz-keymsg');
@@ -2618,11 +2601,12 @@
       var done = function(ok){ if(msg) msg.textContent = ok ? 'נשמר בדרייב, יגיע לכל המכשירים שלך' : 'נשמר כאן, יעלה לדרייב בסנכרון הבא'; };
       Promise.resolve(window.__DASH__.saveSecrets ? window.__DASH__.saveSecrets() : false).then(done, function(){ done(false); });
     }
-    else if(a === 'delfood'){ d = dietEnsure(); d.foods = (d.foods||[]).filter(function(x){ return x.id !== v; }); scheduleSave(); }
-    else if(a === 'delmeal'){ d = dietEnsure(); d.meals = (d.meals||[]).filter(function(x){ return x.id !== v; }); scheduleSave(); }
+    else if(a === 'delfood') dietRemove('foods', v, 'נמחק');
+    else if(a === 'delmeal') dietRemove('meals', v, 'נמחק');
     else if(a === 'addmeal'){
       var t = dietVal('dz-nt'), nk = parseFloat(dietVal('dz-nk')), np = parseFloat(dietVal('dz-np'));
-      if(!t || isNaN(nk)) return;
+      if(!t || isNaN(nk)){ badField(document.getElementById(t ? 'dz-nk' : 'dz-nt')); return; }
+      ['dz-nt','dz-nk','dz-np'].forEach(function(id){ document.getElementById(id).value = ''; });
       d = dietEnsure();
       d.meals = (d.meals||[]).concat([{id: 'dm_'+Date.now(), cat: dietVal('dz-nc') || 'צהריים', text: t, kcal: Math.round(nk), protein: isNaN(np) ? 0 : Math.round(np)}]);
       scheduleSave();
@@ -2644,7 +2628,12 @@
       if(kn){ DIET_UI.seq++; DIET_UI.pending = {state: 'done', text: v, img: null, n: kn.n, k: kn.k, p: kn.p, ok: kn.ok, note: kn.note, known: true}; dietPaintConfirm(); }
       else if(DIET_UI.pending && DIET_UI.pending.known){ DIET_UI.pending = null; dietPaintConfirm(); }
     }
-    else if(t.id === 'dz-ck' || t.id === 'dz-cp') dietImpact();
+    else if(/^dz-c[knp]$/.test(t.id)){
+      // Kept with the check itself, so a redraw in the middle does not lose the numbers.
+      var P = DIET_UI.pending;
+      if(P){ if(t.id === 'dz-cn') P.n = t.value; else P[t.id === 'dz-ck' ? 'k' : 'p'] = t.value === '' ? null : parseFloat(t.value); }
+      dietImpact();
+    }
   }
   function dietOnKey(e){
     if(e.key !== 'Enter' || !e.target || e.target.id !== 'dz-q') return;
@@ -2841,17 +2830,123 @@
     });
   }
 
+  /* Redrawing replaces the whole page, so three things are protected (23.12.2026):
+     1. A field that saves when you leave it must not redraw under the finger: the tap that left it would be lost.
+        The redraw waits until the tap is over and no other field is being edited.
+     2. What was typed in an open form and not added yet comes back after the redraw (a sync redraws at any time).
+     3. The scroll position stays. */
+  var IN_BLUR = false, TAP_AT = 0, RENDER_WANTED = false, DRAWN = null, REFOCUS = null;
+  document.addEventListener('mousedown', function(){ TAP_AT = Date.now(); }, true);
+  document.addEventListener('mouseup', function(){ setTimeout(function(){ TAP_AT = 0; }, 60); }, true);
+  function editingNow(){
+    var a = document.activeElement;
+    return !!(a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && a.type !== 'checkbox' && document.getElementById('app').contains(a));
+  }
   function render(){
+    if(!IN_BLUR){ renderNow(); return; }
+    if(!RENDER_WANTED){ RENDER_WANTED = true; setTimeout(renderWhenFree, 0); }
+  }
+  function renderWhenFree(){
+    if(!RENDER_WANTED) return;
+    if((TAP_AT && Date.now() - TAP_AT < 1500) || editingNow()){ setTimeout(renderWhenFree, 80); return; }
+    renderNow();
+  }
+  function onLeave(fn){ IN_BLUR = true; try{ fn(); } finally { IN_BLUR = false; } }
+  function foldKey(d){
+    var box = d.closest('[data-fold],[data-section]'), sm = d.querySelector('summary');
+    return (box ? box.getAttribute('data-fold') || box.getAttribute('data-section') : '') + '|' + d.className + '|' + (sm ? sm.textContent.replace(/\d+/g, '') : '');
+  }
+  function formFields(d){ return Array.prototype.slice.call(d.querySelectorAll('input:not([type=hidden]):not([type=file]),select')); }
+  var KEEP_FIELDS = '#dz-w,#dz-tk,#dz-tp,#dz-tg,#dz-nt,#dz-nc,#dz-nk,#dz-np,#dz-kg,#dz-mg';
+  function keepDrafts(app){
+    var out = {folds:{}, ids:{}};
+    app.querySelectorAll('details[open]').forEach(function(d){
+      if(d.hasAttribute('data-hold') || d.hasAttribute('data-debtrow') || d.id) return;
+      out.folds[foldKey(d)] = d.classList.contains('add-fold') ? formFields(d).map(function(x){ return x.value; }) : [];
+    });
+    app.querySelectorAll(KEEP_FIELDS).forEach(function(x){
+      var was = x.tagName === 'SELECT' ? null : x.defaultValue;
+      if(x.value !== was) out.ids[x.id] = x.value;
+    });
+    return out;
+  }
+  function restoreDrafts(app, kept){
+    app.querySelectorAll('details').forEach(function(d){
+      var k = foldKey(d), vals = kept.folds[k];
+      if(!vals) return;
+      d.open = true;
+      if(d.classList.contains('add-fold')) formFields(d).forEach(function(x, i){ if(vals[i] != null) x.value = vals[i]; });
+      if(REFOCUS === k){ var first = d.querySelector('input[type=text],input[type=number]'); if(first) first.focus({preventScroll:true}); }
+    });
+    Object.keys(kept.ids).forEach(function(id){ var x = document.getElementById(id); if(x) x.value = kept.ids[id]; });
+  }
+  // After "הוסף": the form stays open and empty, ready for the next one. Selects and the subject keep their value.
+  function formDone(el){
+    var d = el.closest('.add-fold');
+    if(!d) return;
+    formFields(d).forEach(function(x){ if(x.tagName !== 'SELECT' && x.name !== 'cat') x.value = x.type === 'date' ? x.defaultValue : ''; });
+    REFOCUS = foldKey(d);
+  }
+  // A missing or wrong field is marked and gets the cursor, instead of a button that does nothing.
+  function badField(el, msg){
+    if(!el) return;
+    el.classList.add('field-bad'); el.focus();
+    el.addEventListener('input', function(){ el.classList.remove('field-bad'); }, {once:true});
+    if(msg) toast(msg);
+  }
+
+  /* One line at the bottom after an action: what happened, and "ביטול" (or a link) for a few seconds. */
+  var toastTimer = null;
+  function toast(text, label, fn){
+    var el = document.getElementById('undo-toast');
+    if(!el){ el = document.createElement('div'); el.id = 'undo-toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    el.innerHTML = '<span></span>' + (label ? '<button type="button"></button>' : '');
+    el.firstChild.textContent = text;
+    var close = function(){ clearTimeout(toastTimer); el.classList.remove('on'); };
+    if(label){ el.lastChild.textContent = label; el.lastChild.addEventListener('click', function(){ close(); fn(); }); }
+    el.classList.add('on');
+    clearTimeout(toastTimer); toastTimer = setTimeout(close, label ? 7000 : 3500);
+  }
+  function shortText(t){ t = String(t||''); return t.length > 28 ? t.slice(0, 27) + '…' : t; }
+  // Removes items from a list with a way back. `get` returns the live list and `set` replaces it: a sync may have
+  // brought a newer copy meanwhile, so undo puts back only what was removed, in its old place.
+  function removeWithUndo(get, set, test, text, after){
+    var list = get() || [], gone = [];
+    list.forEach(function(x, i){ if(test(x)) gone.push([i, x]); });
+    if(!gone.length) return;
+    set(list.filter(function(x){ return !test(x); }));
+    if(after) after();
+    scheduleSave();
+    toast(text, 'ביטול', function(){
+      var now = (get() || []).slice();
+      gone.forEach(function(g){ if(!now.some(function(x){ return x.id === g[1].id; })) now.splice(Math.min(g[0], now.length), 0, g[1]); });
+      set(now);
+      if(after) after();
+      scheduleSave();
+    });
+  }
+  function taskDone(id){
+    var t = STATE.tasks.find(function(x){ return x.id === id; });
+    if(t) removeWithUndo(function(){ return STATE.tasks; }, function(l){ STATE.tasks = l; }, function(x){ return x.id === id; }, 'בוצע: ' + shortText(t.text));
+  }
+  // Something was added to a list that lives on another page: say where it went.
+  function wentTo(text, hash){ toast(text, 'לשם', function(){ window.location.hash = hash; }); }
+
+  function renderNow(){
+    RENDER_WANTED = false;
     var hash = currentRoute();
     var fn = routes[hash] || homeHTML;
     var appEl = document.getElementById('app');
     document.documentElement.classList.toggle('fin-dark', fn === financePageHTML);
     setNavOpen(false);
+    var kept = DRAWN === hash ? keepDrafts(appEl) : null, scrollY = window.scrollY;
     appEl.innerHTML = appBarHTML(hash) + '<main class="page '+(PAGE_TINT[hash]||'')+'" data-page="'+(fn === homeHTML ? 'home' : hash.slice(1))+'">' + fn(STATE) + '</main>';
     bindFolds(appEl);
     bind();
     bindNav();
     bindCalWatches();
+    if(kept){ restoreDrafts(appEl, kept); if(window.scrollY !== scrollY) window.scrollTo(0, scrollY); }
+    REFOCUS = null; DRAWN = hash;
   }
 
   /* Click-to-edit: every [data-inline] element is a contenteditable span
@@ -2883,7 +2978,7 @@
         return;
       }
       if(!v && !allowEmpty){ el.textContent = original; return; }
-      onCommit(v);
+      onLeave(function(){ onCommit(v); });
     });
   }
 
@@ -2893,6 +2988,7 @@
       if(kind === 'planedit'){
         // Finance plan values (actions and the 5 stocks): kept in finance.planEdits until the agent copies them to the vault.
         bindInlineEdit(el, true, function(v){
+          if(/^i:.*:(sellTarget|review|exit)$/.test(el.getAttribute('data-pk')) && v && v !== '-' && !(meNum(v) > 0)){ render(); toast('מחיר הוא מספר, למשל 190'); return; }
           if(!STATE.finance) STATE.finance = {};
           var pe = STATE.finance.planEdits || (STATE.finance.planEdits = {});
           pe[el.getAttribute('data-pk')] = v; pe.at = new Date().toISOString().slice(0,10);
@@ -2968,7 +3064,7 @@
           if(!d) return;
           if(kind === 'srtdate'){
             var iso = window.__DASH__.toIsoDate(v);
-            if(!iso || iso < window.__DASH__.keepFrom()){ render(); return; }
+            if(!iso || iso < window.__DASH__.keepFrom()){ render(); toast(iso ? 'רק תאריך מהתקופה הנוכחית או מהקודמת' : 'תאריך לא תקין, למשל 24.12.26'); return; }
             var grp = el.getAttribute('data-group');
             if(grp) srtEnsure().days.forEach(function(x){ if(x.date===grp) x.date = iso; }); else d.date = iso;
           } else if(kind === 'srtcrew'){
@@ -2977,7 +3073,7 @@
             var ft = (d.flights||[])[parseInt(el.getAttribute('data-fl'),10)];
             if(!ft) return;
             var tm = window.__DASH__.normTime(v);
-            if(v && !tm){ render(); return; }
+            if(v && !tm){ render(); toast('שעה לא תקינה, למשל 00:40'); return; }
             if(tm) ft.landing = tm; else delete ft.landing;
           } else if(kind === 'srtquals'){
             var f = (d.flights||[])[parseInt(el.getAttribute('data-fl'),10)];
@@ -3004,24 +3100,9 @@
           var it = ((STATE.leisure && STATE.leisure[section]) || []).find(function(x){return x.id===id;});
           if(!it) return;
           if(kind === 'leisuretext'){ it.text = v; scheduleSave(); return; }
-          var autoFill = el.getAttribute('data-autofill') === '1';
-          if(v){
-            it.note = v;
-            it.authorPending = false;
-            delete it.authorUnknown;
-            scheduleSave();
-          } else {
-            delete it.note;
-            if(autoFill){
-              // Author cleared — let Claude look it up automatically, as on add.
-              it.authorPending = true;
-              delete it.authorUnknown;
-              scheduleSave();
-              lookupBookAuthor(section, id);
-            } else {
-              scheduleSave();
-            }
-          }
+          if(v) it.note = v; else delete it.note;
+          delete it.authorPending; delete it.authorUnknown;
+          scheduleSave();
         });
       }
     });
@@ -3035,9 +3116,12 @@
     document.querySelectorAll('input[data-action="done"]').forEach(function(cb){
       cb.addEventListener('change', function(){
         var id = cb.getAttribute('data-task');
-        STATE.tasks = STATE.tasks.filter(function(t){return t.id!==id;});
-        scheduleSave();
+        taskDone(id);
       });
+    });
+    // The circle on the home page completes the task; the rest of the line opens the tasks page.
+    document.querySelectorAll('[data-action="homedone"]').forEach(function(b){
+      b.addEventListener('click', function(){ taskDone(b.getAttribute('data-task')); });
     });
     document.querySelectorAll('input[data-action="due"]').forEach(function(inp){
       inp.addEventListener('click', function(){ try{ inp.showPicker(); }catch(e){} });
@@ -3045,7 +3129,7 @@
         var t = STATE.tasks.find(function(x){return x.id===inp.getAttribute('data-task');});
         if(!t) return;
         if(inp.value) t.due = inp.value; else delete t.due;
-        scheduleSave();
+        onLeave(scheduleSave);   // the iPhone picker reports each tap while it is still open
       });
     });
     document.querySelectorAll('[data-action="taskopen"]').forEach(function(btn){
@@ -3072,8 +3156,14 @@
         }
         var done = Object.assign({}, STATE.attentionDone || {});
         done[btn.getAttribute('data-key')] = btn.getAttribute('data-date');
+        var key = btn.getAttribute('data-key'), was = (STATE.attentionDone || {})[key];
         STATE.attentionDone = done;
         scheduleSave();
+        toast('סומן כטופל', 'ביטול', function(){
+          var d2 = Object.assign({}, STATE.attentionDone || {});
+          if(was) d2[key] = was; else delete d2[key];
+          STATE.attentionDone = d2; scheduleSave();
+        });
       });
     });
     document.querySelectorAll('[data-action="urgent"]').forEach(function(btn){
@@ -3110,13 +3200,15 @@
           inp.focus();
           var commit = function(){
             var v = inp.value.trim();
-            if(v){ t.cat = v; scheduleSave(); } else { render(); }
+            if(v){ t.cat = v; OPEN_CATS[v] = true; scheduleSave(); } else { render(); }
           };
           confirmBtn.addEventListener('click', commit);
           inp.addEventListener('keydown', function(e){ if(e.key==='Enter'){ commit(); } if(e.key==='Escape'){ render(); } });
         } else {
           t.cat = sel.value;
+          OPEN_CATS[t.cat] = true;
           scheduleSave();
+          toldIfMoved(t);
         }
       });
     });
@@ -3165,10 +3257,14 @@
         var v = inp.value.trim();
         if(v !== (t.note || '')){
           t.note = v;
-          scheduleSave();
+          onLeave(scheduleSave);
         }
       });
     });
+    var toldIfMoved = function(t){
+      var pr = window.__DASH__.content.propertyInfo(STATE);
+      if(pr && t.cat === pr.taskCat && currentRoute() !== '#property') wentTo('המשימה בדף ' + pr.name, '#property');
+    };
     var addBtn = document.querySelector('[data-action="addtask"]');
     if(addBtn){
       var doAdd = function(){
@@ -3176,16 +3272,18 @@
         var catEl = document.querySelector('input[name="cat"]');
         var txt = txtEl.value.trim();
         var cat = catEl.value.trim() || 'כללי';
-        if(!txt) return;
+        if(!txt){ badField(txtEl); return; }
         var item = {id:'t_'+Date.now()+'_'+Math.floor(Math.random()*1000), cat:cat, text:txt, urgent:false};
         var dueEl = document.querySelector('.add-task-row input[name="due"]');
         if(dueEl && dueEl.value) item.due = dueEl.value;
         STATE.tasks.push(item);
         OPEN_CATS[cat] = true;
+        formDone(txtEl);
         scheduleSave();
+        toldIfMoved(item);
       };
       addBtn.addEventListener('click', doAdd);
-      document.querySelectorAll('.add-task-row input[type=text]').forEach(function(inp){
+      addBtn.closest('.add-task-row').querySelectorAll('input[type=text]').forEach(function(inp){
         inp.addEventListener('keydown', function(e){ if(e.key==='Enter'){ doAdd(); } });
       });
     }
@@ -3267,16 +3365,20 @@
     if(addDebtBtn){
       var debtRow = addDebtBtn.closest('.debt-add-row');
       var doAddDebt = function(){
-        var person = debtRow.querySelector('input[name="debtperson"]').value.trim();
-        var item = debtRow.querySelector('input[name="debtitem"]').value.trim();
+        var personEl = debtRow.querySelector('input[name="debtperson"]'), itemEl = debtRow.querySelector('input[name="debtitem"]');
+        var person = personEl.value.trim(), item = itemEl.value.trim();
         var note = debtRow.querySelector('input[name="debtnote"]').value.trim();
         var dir = debtRow.querySelector('select[name="debtdir"]').value;
-        if(!person || !item) return;
+        if(!person || !item){ badField(person ? itemEl : personEl); return; }
         var d = {id:'d_'+Date.now()+'_'+Math.floor(Math.random()*1000), direction:dir, person:person, item:item};
         if(note) d.note = note;
         if(!STATE.debts) STATE.debts = [];
         STATE.debts.push(d);
+        formDone(itemEl);
         scheduleSave();
+        var money = window.__DASH__.content.isMoneyDebt(d);
+        if(money && currentRoute() === '#tasks') wentTo('נשמר בחובות', '#debts');
+        else if(!money && currentRoute() === '#debts') wentTo('נשמר בדברים שהושאלו, בדף המשימות', '#tasks');
       };
       addDebtBtn.addEventListener('click', doAddDebt);
       debtRow.querySelectorAll('input').forEach(function(inp){
@@ -3292,18 +3394,26 @@
     document.querySelectorAll('[data-action="deldebt"]').forEach(function(btn){
       btn.addEventListener('click', function(){
         var id = btn.getAttribute('data-debt');
-        STATE.debts = (STATE.debts||[]).filter(function(d){return d.id!==id;});
-        scheduleSave();
+        var gone = (STATE.debts||[]).find(function(d){ return d.id===id; }) || {};
+        removeWithUndo(function(){ return STATE.debts; }, function(l){ STATE.debts = l; }, function(d){ return d.id===id; },
+          'ירד מהרשימה: ' + shortText(gone.person + ', ' + gone.item));
       });
     });
     document.querySelectorAll('.log-btn[data-action="logday"]').forEach(function(btn){
       btn.addEventListener('click', function(){
         var id = btn.getAttribute('data-day');
         var d = STATE.sports.days.find(function(x){return x.id===id;});
-        d.lastDone = new Date().toLocaleDateString('he-IL', {day:'numeric', month:'numeric', year:'numeric'});
+        var today = heDay(todayIsoDate()), before = d.lastDone, wid = 'wl_'+Date.now()+'_'+Math.floor(Math.random()*1000);
         if(!STATE.sports.workoutLog) STATE.sports.workoutLog = [];
-        STATE.sports.workoutLog.push({id:'wl_'+Date.now()+'_'+Math.floor(Math.random()*1000), dayId:d.id, dayName:d.name, date:d.lastDone});
+        if(STATE.sports.workoutLog.some(function(w){ return w.dayId===id && w.date===today; })){ toast(d.name + ' כבר רשום להיום'); return; }
+        d.lastDone = today;
+        STATE.sports.workoutLog.push({id:wid, dayId:d.id, dayName:d.name, date:today});
         scheduleSave();
+        toast('נרשם: ' + d.name, 'ביטול', function(){
+          STATE.sports.workoutLog = (STATE.sports.workoutLog||[]).filter(function(w){ return w.id!==wid; });
+          var d2 = STATE.sports.days.find(function(x){return x.id===id;}); if(d2) d2.lastDone = before;
+          scheduleSave();
+        });
       });
     });
     document.querySelectorAll('[data-action="addrun"]').forEach(function(btn){
@@ -3313,7 +3423,8 @@
         var minInp = document.querySelector('input[name="runmin"]');
         var kmVal = parseFloat(kmInp.value);
         var minVal = parseFloat(minInp.value);
-        if(!kmVal || !minVal){ return; }
+        if(!kmVal || !minVal){ badField(kmVal ? minInp : kmInp); return; }
+        if(dateInp.value > todayIsoDate()){ badField(dateInp, 'התאריך עוד לא הגיע'); return; }
         var dateStr;
         if(dateInp.value){
           var parts = dateInp.value.split('-'); // yyyy-mm-dd
@@ -3323,14 +3434,14 @@
         }
         if(!STATE.sports.runs) STATE.sports.runs = [];
         STATE.sports.runs.push({id:'run_'+Date.now()+'_'+Math.floor(Math.random()*1000), date:dateStr, km:kmVal, minutes:minVal});
+        formDone(btn);
         scheduleSave();
       });
     });
     document.querySelectorAll('[data-action="delrun"]').forEach(function(btn){
       btn.addEventListener('click', function(){
         var id = btn.getAttribute('data-run');
-        STATE.sports.runs = (STATE.sports.runs||[]).filter(function(r){return r.id!==id;});
-        scheduleSave();
+        removeWithUndo(function(){ return STATE.sports.runs; }, function(l){ STATE.sports.runs = l; }, function(r){ return r.id===id; }, 'הריצה נמחקה');
       });
     });
     document.querySelectorAll('[data-action="addwl"]').forEach(function(btn){
@@ -3338,6 +3449,7 @@
         var daySel = document.querySelector('select[name="wlday"]');
         var dateInp = document.querySelector('input[name="wldate"]');
         if(!daySel) return;
+        if(dateInp && dateInp.value > todayIsoDate()){ badField(dateInp, 'התאריך עוד לא הגיע'); return; }
         var dayId = daySel.value;
         var dateStr;
         if(dateInp && dateInp.value){
@@ -3405,7 +3517,7 @@
     var addDayBtn = document.querySelector('[data-action="addday"]');
     if(addDayBtn){
       var dayInp = addDayBtn.closest('.add-ex-panel').querySelector('.add-day-name-input');
-      var doAddDay = function(){ var v = dayInp.value.trim(); if(v) addWorkoutDay(v); };
+      var doAddDay = function(){ var v = dayInp.value.trim(); if(!v){ badField(dayInp); return; } formDone(dayInp); addWorkoutDay(v); };
       addDayBtn.addEventListener('click', doAddDay);
       dayInp.addEventListener('keydown', function(e){ if(e.key==='Enter'){ doAddDay(); } });
     }
@@ -3421,7 +3533,8 @@
       var doAddEx = function(){
         var name = nameInp.value.trim();
         var sr = srInp.value.trim();
-        if(!name) return;
+        if(!name){ badField(nameInp); return; }
+        formDone(btn);
         addExercise(btn.getAttribute('data-day'), name, sr);
       };
       btn.addEventListener('click', doAddEx);
@@ -3474,25 +3587,17 @@
       var inp = panel.querySelector('input[name="txt"]');
       var noteInp = panel.querySelector('input[name="note"]');
       var section = btn.getAttribute('data-section');
-      var autoFill = btn.getAttribute('data-autofill') === '1';
       var doAdd = function(){
         var v = inp.value.trim();
-        if(!v) return;
+        if(!v){ badField(inp); return; }
         var noteVal = noteInp ? noteInp.value.trim() : '';
         if(!STATE.leisure) STATE.leisure = {books:[],movies:[],travel:[],learning:[]};
         if(!STATE.leisure[section]) STATE.leisure[section] = [];
         var item = {id:'lz_'+Date.now()+'_'+Math.floor(Math.random()*1000), text:v};
-        if(noteVal){
-          item.note = noteVal;
-        } else if(noteInp && autoFill){
-          // Author left blank — Claude fills it in automatically once this saves.
-          // (Only for sections like books that opted into auto-fill; a section
-          // like learning topics just leaves the note empty until typed in.)
-          item.authorPending = true;
-        }
+        if(noteVal) item.note = noteVal;
         STATE.leisure[section].push(item);
+        formDone(inp);
         scheduleSave();
-        if(item.authorPending){ lookupBookAuthor(section, item.id); }
       };
       btn.addEventListener('click', doAdd);
       inp.addEventListener('keydown', function(e){ if(e.key==='Enter'){ doAdd(); } });
@@ -3505,8 +3610,8 @@
         var section = btn.getAttribute('data-section');
         var id = btn.getAttribute('data-item');
         if(STATE.leisure && STATE.leisure[section]){
-          STATE.leisure[section] = STATE.leisure[section].filter(function(x){return x.id!==id;});
-          scheduleSave();
+          var gone = STATE.leisure[section].find(function(x){ return x.id===id; }) || {};
+          removeWithUndo(function(){ return STATE.leisure[section]; }, function(l){ STATE.leisure[section] = l; }, function(x){ return x.id===id; }, 'נמחק: ' + shortText(gone.text));
         }
       });
     });
@@ -3641,8 +3746,18 @@
     return true;
   }
 
-  window.__DASH__.onRemoteState(function(next){ STATE = next; render(); });
-  window.addEventListener('hashchange', function(){ render(); window.scrollTo(0,0); });
+  window.__DASH__.onRemoteState(function(next){ STATE = next; renderNow(); });
+  // A link opens a page at its top; the back button returns to where you were on it.
+  var SCROLLS = {}, byLink = false;
+  if('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  window.addEventListener('scroll', function(){ if(DRAWN === currentRoute()) SCROLLS[DRAWN] = window.scrollY; }, {passive:true});
+  document.addEventListener('click', function(e){ if(e.target.closest && e.target.closest('a[href^="#"]')) { byLink = true; setTimeout(function(){ byLink = false; }, 300); } }, true);
+  window.addEventListener('hashchange', function(){
+    var back = !byLink, y = SCROLLS[currentRoute()] || 0;
+    renderNow();
+    byLink = false;
+    window.scrollTo(0, back ? y : 0);
+  });
   // The daily change resets at 00:00 Israel time: an app left open overnight redraws when it comes back.
   var renderDay = window.__DASH__.israelDay ? window.__DASH__.israelDay() : '';
   document.addEventListener('visibilitychange', function(){
@@ -3650,6 +3765,12 @@
     var d = window.__DASH__.israelDay();
     if(d !== renderDay){ renderDay = d; render(); }
   });
+  // The same for an app that stays on the screen over midnight.
+  setInterval(function(){
+    if(document.visibilityState !== 'visible' || !window.__DASH__.israelDay || editingNow()) return;
+    var d = window.__DASH__.israelDay();
+    if(d !== renderDay){ renderDay = d; render(); }
+  }, 60000);
   // One-time cleanup on load: drop workout log entries older than the 14-day
   // graph window. Only triggers a save/republish when something was actually
   // pruned, so a normal load with nothing stale doesn't cause an extra publish.
