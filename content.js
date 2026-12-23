@@ -13,10 +13,17 @@
 //       { "add": "finance.spending.yearly", "item": { "id": "m365", "name": "Microsoft 365", "amount": 429, "renews": "01-20" } }
 //   diet.mealTimes = ['בוקר', 'צהריים', 'ערב']    meal groups on the diet page (diet inbox folder)
 //       a meal whose cat is not listed still shows, after these.
-//   documents = [ { id, name, group, url, note? } ]    the מסמכים page: links to files in Drive  (tasks inbox folder)
+//   documents = [ { id, name, group, url, note?, expires?: 'YYYY-MM-DD', warnDays? } ]    the מסמכים page: links to files in Drive  (tasks inbox folder)
 //       groups show in the order they first appear; only https links are shown.
 //       { "add": "documents", "item": { "id": "warranty", "name": "אחריות מקרר", "group": "דירה", "url": "https://drive.google.com/…" } }
 //       { "update": "documents", "id": "warranty", "fields": { "note": "עד 2028" } }   { "remove": "documents", "id": "warranty" }
+//       expires: the document shows up in "כדאי לטפל" on the home page warnDays before it (default 60).
+//   property = { name, taskCat, docGroup, policies: [<finance.insurances policy id>], dates: [ { id, name, date|null, note?, warnDays? } ] }
+//       the apartment page (tasks inbox folder). Rent and mortgage come from finance.realEstate, tasks from the category
+//       taskCat, documents from the group docGroup. A date that is null shows as missing.
+//       { "set": "property.dates[lease].date", "value": "2027-08-31" }
+//   attentionDone = { <item key>: <its date> }   what Shahar marked as handled; the item returns only when its date changes.
+//   tasks[].due = 'YYYY-MM-DD'   optional
 export const BUCKET_KEYS = ['food', 'recurring', 'oneOff', 'fun'];
 // Defaults for a missing name only (the four budget keys are fixed by finance.spending.budget).
 const BUCKET_DEFAULT_NAMES = { food: 'אוכל', fun: 'בילויים', recurring: 'שוטפות', oneOff: 'חד-פעמי' };
@@ -97,7 +104,14 @@ export function mealTimes(diet) {
   return out;
 }
 
-// -> [{ name, items: [{ id, name, url, note }] }] for the מסמכים page. Items without a name or an https link are left out.
+// -> [{ name, items: [{ id, name, url, note, expires, warnDays }] }] for the מסמכים page. Items without a name or an https link are left out.
+// A debt is money when it holds a sum (500 ₪, ≈4,330 ₪, 200$, or a bare number). Anything else is a borrowed thing
+// (a book, a drill): it shows with the tasks, not under finance (Shahar, 23.12.2026).
+export function isMoneyDebt(d) {
+  const s = String((d && d.item) || '').trim();
+  return /[\d][\d,.]*\s*(₪|\$|€|ש["״]ח|שקל)|[₪$€]\s*\d/.test(s) || /^\D{0,2}[\d,.]+$/.test(s);
+}
+
 export function documentGroups(state) {
   const list = state && Array.isArray(state.documents) ? state.documents : [];
   const groups = new Map();
@@ -105,7 +119,84 @@ export function documentGroups(state) {
     if (!d || !d.id || !d.name || !/^https:\/\//i.test(String(d.url || ''))) continue;
     const g = String(d.group || 'כללי');
     if (!groups.has(g)) groups.set(g, []);
-    groups.get(g).push({ id: String(d.id), name: String(d.name), url: String(d.url), note: d.note ? String(d.note) : '' });
+    groups.get(g).push({ id: String(d.id), name: String(d.name), url: String(d.url), note: d.note ? String(d.note) : '',
+      expires: isIsoDate(d.expires) ? d.expires : null, warnDays: warnOf(d, 60) });
   }
   return [...groups].map(([name, items]) => ({ name, items }));
+}
+
+/* ---------- dates: what needs attention, the apartment page, task dates (23.12.2026) ---------- */
+export function isIsoDate(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || ''));
+  if (!m) return false;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+}
+function warnOf(x, dflt) { return Number.isFinite(x.warnDays) && x.warnDays >= 0 ? x.warnDays : dflt; }
+export function daysUntil(iso, todayIso) { return Math.round((Date.parse(iso) - Date.parse(todayIso)) / 864e5); }
+export function inDays(n) {
+  if (n === 0) return 'היום';
+  if (n === 1) return 'מחר';
+  if (n === -1) return 'אתמול';
+  return n > 0 ? 'עוד ' + n + ' ימים' : 'לפני ' + -n + ' ימים';
+}
+
+// The end of a policy's period ('01.06.2026 – 31.05.2027') -> 'YYYY-MM-DD' or null.
+export function policyEnd(p) {
+  const m = /(\d{2})\.(\d{2})\.(\d{4})\s*$/.exec(String((p && p.period) || ''));
+  const iso = m ? m[3] + '-' + m[2] + '-' + m[1] : '';
+  return isIsoDate(iso) ? iso : null;
+}
+function policiesOf(state) {
+  const ins = state && state.finance && state.finance.insurances;
+  return ((ins && Array.isArray(ins.policies)) ? ins.policies : []).filter((p) => p && p.id && p.title);
+}
+
+// -> { name, taskCat, dates: [{ id, name, note, date|null, warnDays }], docs: [...], tasks: [...] } or null.
+export function propertyInfo(state) {
+  const p = state && state.property;
+  if (!p || typeof p !== 'object') return null;
+  const dates = (Array.isArray(p.dates) ? p.dates : []).filter((d) => d && d.id && d.name)
+    .map((d) => ({ id: String(d.id), name: String(d.name), note: d.note ? String(d.note) : '', date: isIsoDate(d.date) ? d.date : null, warnDays: warnOf(d, 90) }));
+  const ids = Array.isArray(p.policies) ? p.policies : [];
+  for (const x of policiesOf(state)) if (ids.includes(x.id)) dates.push({ id: 'ins:' + x.id, name: String(x.title), note: String(x.company || ''), date: policyEnd(x), warnDays: 45 });
+  const g = documentGroups(state).find((x) => x.name === p.docGroup);
+  return { name: String(p.name || 'דירה'), taskCat: String(p.taskCat || ''), docGroup: String(p.docGroup || ''), dates, docs: g ? g.items : [],
+    tasks: ((state.tasks) || []).filter((t) => t.cat === p.taskCat) };
+}
+
+// What to show under "כדאי לטפל": documents, insurance, yearly charges and apartment dates that are close, and plants to water.
+// `plantsDue` = how many plants to water today. -> [{ key, title, note, date, days, href }], nearest first.
+// An insurance or a yearly charge that ended over 30 days ago is dropped; a document or an apartment date stays until handled.
+export function attentionItems(state, todayIso, plantsDue) {
+  const s = state || {}, out = [], done = s.attentionDone || {};
+  const add = (key, title, note, date, warn, href, keep) => {
+    if (!date || done[key] === date) return;
+    const days = daysUntil(date, todayIso);
+    if (days > warn || (!keep && days < -30)) return;
+    out.push({ key, title, note, date, days, href });
+  };
+  const pr = propertyInfo(s);
+  for (const g of documentGroups(s)) for (const d of g.items) add('doc:' + d.id, d.name, 'תוקף המסמך', d.expires, d.warnDays, pr && g.name === pr.docGroup ? '#property' : '#documents', true);
+  for (const p of policiesOf(s)) add('ins:' + p.id, String(p.title), 'ביטוח שמסתיים', policyEnd(p), 45, '#finance');
+  const [y, m, d] = todayIso.split('-').map(Number);
+  for (const x of yearlyItems(s.finance && s.finance.spending, new Date(y, m - 1, d)).items) add('year:' + x.id, x.name, 'חידוש שנתי', x.next, 30, '#finance');
+  if (pr) for (const x of pr.dates) if (!x.id.startsWith('ins:')) add('prop:' + x.id, x.name, pr.name, x.date, x.warnDays, '#property', true);
+  out.sort((a, b) => a.days - b.days);
+  if (plantsDue) out.unshift({ key: 'plants', title: plantsDue === 1 ? 'צמח אחד להשקיה' : plantsDue + ' צמחים להשקיה', note: '', date: todayIso, days: 0, href: '#plants' });
+  return out;
+}
+
+// Tasks for "עכשיו": urgent, or due within `ahead` days (or late). Dated ones first, by date; the rest keep their order.
+export function tasksNow(tasks, todayIso, ahead) {
+  const has = (t) => isIsoDate(t.due);
+  const list = (tasks || []).filter((t) => t.urgent || (has(t) && daysUntil(t.due, todayIso) <= ahead));
+  return list.map((t, i) => [t, i]).sort((a, b) => (has(a[0]) ? a[0].due : '9999').localeCompare(has(b[0]) ? b[0].due : '9999') || a[1] - b[1]).map((x) => x[0]);
+}
+export function dueLabel(iso, todayIso) {
+  if (!isIsoDate(iso)) return '';
+  const n = daysUntil(iso, todayIso);
+  if (n >= -1 && n <= 1) return inDays(n);
+  const short = Number(iso.slice(8)) + '.' + Number(iso.slice(5, 7));
+  return iso.slice(0, 4) === todayIso.slice(0, 4) || Math.abs(n) < 180 ? short : short + '.' + iso.slice(0, 4);
 }

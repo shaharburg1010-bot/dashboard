@@ -217,7 +217,27 @@ async function runSync() {
 
 window.addEventListener('online', () => { log('הרשת חזרה'); wantPull = true; runSync(); });
 window.addEventListener('offline', () => { syncState = 'offline'; updateStatus(); });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { wantPull = true; runSync(); } });
+// The phone keeps an app that was only left (not closed) in memory with its old screens, so a new version
+// would not show until a full close. On every return: if a newer version is published, reload. (23.12.2026)
+// Skipped while typing or while a change is not saved yet; the next return tries again.
+let openedVersion = null;
+async function publishedVersion() {
+  try {
+    const res = await fetch('sw.js', { cache: 'no-store' });
+    const m = res.ok && /VERSION = '([^']+)'/.exec(await res.text());
+    return m ? m[1] : null;
+  } catch (e) { return null; }
+}
+async function reloadIfNewVersion() {
+  const v = await publishedVersion();
+  if (!v) return;
+  if (!openedVersion) { openedVersion = v; return; }
+  if (v === openedVersion || busy()) return;
+  const seq = saveSeq;
+  await saveChain;
+  if (seq === saveSeq && !busy()) location.reload();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { wantPull = true; runSync(); reloadIfNewVersion(); } });
 setInterval(() => { if (document.visibilityState === 'visible') runSync(); }, 60000);
 
 // ---------------- status pill + panel ----------------
@@ -472,6 +492,7 @@ async function startApp() {
   $('migFile').addEventListener('change', (e) => { if (e.target.files[0]) previewMigration(e.target.files[0]); e.target.value = ''; });
   $('migGo').addEventListener('click', runMigration);
   $('setupWarn').hidden = auth.isConfigured();
+  publishedVersion().then((v) => { openedVersion = openedVersion || v; });
   await startApp();
   await updateStatus();
   runSync();

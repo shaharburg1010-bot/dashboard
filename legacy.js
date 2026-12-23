@@ -222,23 +222,38 @@
   // Every page starts with the app bar (☰ + "דשבורד אישי"); the ☰ opens a side menu with all pages
   // (Shahar, 20.11.2026). render() adds it, so pages no longer need their own back link.
   function backLink(){ return ''; }
-  var NAV_PAGES = [
-    ['#home', 'בית', '🏠'], ['#tasks', 'משימות', '✅'], ['#finance', 'פיננסים', '💰'], ['#debts', 'חובות והלוואות', '🤝'], ['#documents', 'מסמכים', '📄'],
-    ['#diet', 'תזונה', '🥗'], ['#sports', 'ספורט ואימונים', '🏋️'], ['#sorties', 'גיחות', '✈️'], ['#leisure', 'פנאי', '📚'], ['#plants', 'צמחים', '🪴']
-  ];
+  // Screens of one subject share a menu entry and are switched with tabs at the top (Shahar, 23.12.2026).
+  // [name, icon, [[hash, tab name], ...]]
+  function navGroups(){
+    var pr = window.__DASH__.content.propertyInfo(STATE);
+    return [
+      ['ראשי', '📊', [['#home','']]], ['משימות', '✅', [['#tasks','']]],
+      ['כסף', '💰', [['#finance','פיננסים'],['#debts','חובות']].concat(pr ? [['#property',pr.name]] : [])],
+      ['גוף', '💪', [['#diet','תזונה'],['#sports','כושר']]],
+      ['גיחות', '✈️', [['#sorties','']]],
+      // The home he lives in and the apartment he rents out are two subjects, never one group (Shahar, 23.12.2026).
+      ['אישי', '🏠', [['#plants','בית'],['#leisure','פנאי'],['#documents','מסמכים']]]
+    ];
+  }
   function appBarHTML(hash){
-    var cur = (!hash || hash === '#') ? '#home' : hash;
-    var links = NAV_PAGES.map(function(p){
-      return '<a class="nav-link'+(p[0]===cur?' on':'')+'" href="'+p[0]+'"'+(p[0]===cur?' aria-current="page"':'')+'><span class="nav-ic" aria-hidden="true">'+p[2]+'</span>'+esc(p[1])+'</a>';
-    }).join('');
+    var cur = (!hash || hash === '#') ? '#home' : hash, groups = navGroups(), tabs = '';
+    var link = function(g, cls, icon){
+      var on = g[2].some(function(p){ return p[0]===cur; });
+      if(on && g[2].length > 1) tabs = '<nav class="sub-tabs" aria-label="'+esc(g[0])+'">'+g[2].map(function(p){
+        return '<a href="'+p[0]+'"'+(p[0]===cur?' class="on" aria-current="page"':'')+'>'+esc(p[1])+'</a>'; }).join('')+'</nav>';
+      return '<a class="'+cls+(on?' on':'')+'" href="'+g[2][0][0]+'"'+(on?' aria-current="page"':'')+'>'+(icon?'<span class="nav-ic" aria-hidden="true">'+g[1]+'</span>':'')+esc(g[0])+'</a>';
+    };
+    // The side menu: a group with several pages is a heading with its pages under it, one tap to any page.
+    var links = groups.map(function(g){
+      var l = link(g, 'nav-link', true);
+      return g[2].length < 2 ? l : '<div class="nav-group"><div class="nav-group-h"><span class="nav-ic" aria-hidden="true">'+g[1]+'</span>'+esc(g[0])+'</div><div class="nav-subs">'
+        + g[2].map(function(p){ return '<a class="nav-sub'+(p[0]===cur?' on':'')+'" href="'+p[0]+'"'+(p[0]===cur?' aria-current="page"':'')+'>'+esc(p[1])+'</a>'; }).join('')+'</div></div>'; }).join('');
     return '<div class="appbar"><button type="button" class="appbar-menu" id="navOpen" aria-label="פתח תפריט" aria-expanded="false"><span></span><span></span><span></span></button>'
       + '<a class="appbar-title" href="#home">דשבורד אישי</a>'
       // Computer (wide screen): the pages as tabs in the bar instead of the ☰ menu (Shahar, 23.11.2026).
-      + '<nav class="appbar-tabs" aria-label="דפים">'+NAV_PAGES.map(function(p){
-          return '<a class="appbar-tab'+(p[0]===cur?' on':'')+'" href="'+p[0]+'"'+(p[0]===cur?' aria-current="page"':'')+'>'+esc(p[1])+'</a>';
-        }).join('')+'</nav></div>'
+      + '<nav class="appbar-tabs" aria-label="דפים">'+groups.map(function(g){ return link(g, 'appbar-tab'); }).join('')+'</nav></div>'
       + '<div class="nav-scrim" id="navScrim"></div>'
-      + '<nav class="nav-drawer" id="navDrawer" aria-label="דפים"><div class="nav-drawer-head">דשבורד אישי</div>'+links+'</nav>';
+      + '<nav class="nav-drawer" id="navDrawer" aria-label="דפים"><div class="nav-drawer-head">דשבורד אישי</div>'+links+'</nav>'+tabs;
   }
   function setNavOpen(open){
     document.documentElement.classList.toggle('nav-open', !!open);
@@ -374,7 +389,7 @@
   }
   function bindCalWatches(){
     clearCalWatches();
-    if(currentRoute() !== '#tasks') return;
+    if(currentRoute() !== '#tasks' && currentRoute() !== '#property') return;
     var linked = STATE.tasks.filter(function(t){ return t.cal && t.cal.calendarId && t.cal.eventId; });
     if(linked.length === 0) return;
     getMcp().then(function(mcp){
@@ -442,7 +457,7 @@
   function sumDebtAmount(list){
     var total = 0;
     list.forEach(function(d){
-      var m = String(d.item).match(/([\d,]+)\s*₪/);
+      var m = String(d.item).match(/([\d,]+)(?:\.\d+)?\s*(?:₪|ש["״]ח|שקל|$)/);
       if(m){ total += parseInt(m[1].replace(/,/g,''),10); }
     });
     return total;
@@ -486,6 +501,10 @@
     fly:'<path d="M21 4L3 11l6 3 3 6z"/>',
     leisure:'<path d="M4 5h7v14H4zM13 5h7v14h-7z"/>',
     plant:'<path d="M12 21v-9M12 12c0-5 3-8 8-8 0 5-3 8-8 8zM12 15c0-4-3-6-7-6 0 4 3 6 7 6z"/>',
+    home:'<path d="M4 11l8-7 8 7v9H4zM10 20v-6h4v6"/>',
+    key:'<path d="M12 14a4 4 0 1 1-1.2-2.8L20 4M16.5 6.8l2.7 2.7"/>',
+    bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
+    chev:'<path d="M15 6l-6 6 6 6"/>',
     doc:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>'
   };
   function hIcon(name, size){
@@ -515,22 +534,35 @@
     var html = '<header class="home-top"><span class="hello">'+hello+'</span><span class="home-date" title="'+esc(dateStr)+'">'+esc(shortDate)+'</span></header>';
     html += '<div class="h-areas">';
 
-    // 1. Tasks: every urgent task by name
-    var urgent = state.tasks.filter(function(t){ return t.urgent; });
-    html += hArea('a-tasks', 'tasks', 'משימות דחופות', '#tasks', 'כל ה-'+state.tasks.length,
-      '<div class="h-box">'+(urgent.length
-        ? urgent.map(function(t){ return '<a class="h-task" href="#tasks"><i aria-hidden="true"></i><span>'+esc(t.text)+'</span></a>'; }).join('')
-        : '<a class="h-task" href="#tasks"><span>אין משימות דחופות</span></a>')+'</div>');
+    // 0. Only when something is close: a document, insurance, renewal or apartment date, plants to water
+    var C = window.__DASH__.content, iso = todayIsoDate();
+    var att = C.attentionItems(state, iso, pltApi().dueToday(pltApi().plantList(state), pltLog(state), iso).length);
+    if(att.length){
+      var attRow = function(x){
+        return '<div class="h-att"><a href="'+x.href+'"><span>'+esc(x.title)+(x.note ? '<small>'+esc(x.note)+'</small>' : '')+'</span><em>'+C.inDays(x.days)+'</em></a>'
+          + (x.key==='plants' ? '' : '<button type="button" class="att-done" data-action="attdone" data-key="'+esc(x.key)+'" data-date="'+x.date+'" aria-label="סמן כטופל">✓</button>')+'</div>'; };
+      html += '<section class="h-area a-att"><div class="h-area-head"><span class="h-area-ic">'+hIcon('bell',19)+'</span><h2>כדאי לטפל</h2></div><div class="h-box">'
+        + att.slice(0,3).map(attRow).join('')
+        + (att.length > 3 ? '<details class="h-att-more"><summary>עוד '+(att.length-3)+'</summary>'+att.slice(3).map(attRow).join('')+'</details>' : '')+'</div></section>';
+    }
+
+    // 1. Tasks: urgent ones, and ones whose date is today, tomorrow or late
+    var nowT = C.tasksNow(state.tasks, iso, 1);
+    html += hArea('a-tasks', 'tasks', 'משימות', '#tasks', 'כל ה-'+tasksHere(state).length,
+      '<div class="h-box">'+(nowT.length
+        ? nowT.map(function(t){ var d = C.dueLabel(t.due, iso); return '<a class="h-task" href="#tasks"><i aria-hidden="true"></i><span>'+esc(t.text)+'</span>'+(d ? '<em class="num">'+d+'</em>' : '')+'</a>'; }).join('')
+        : '<a class="h-task" href="#tasks"><span>אין משימות להיום</span></a>')+'</div>');
 
     // 2. Money: investments, the three ranges, debts
     var f = state.finance || {};
-    var owes = sumDebtAmount(state.debts.filter(function(d){return d.direction==='owes';}));
-    var owed = sumDebtAmount(state.debts.filter(function(d){return d.direction==='owed';}));
-    var debtRow = function(label, n){ return '<a class="h-debt" href="#debts"><span>'+label+'</span><b class="num">'+fmt(n)+'</b></a>'; };
+    // One tile for each side: the sum in shekels. Borrowed things are on the tasks page.
+    var debtTile = function(label, dir){
+      var list = state.debts.filter(function(d){ return d.direction===dir && C.isMoneyDebt(d); }), sum = sumDebtAmount(list);
+      return '<a class="h-debt" href="#debts"><span>'+label+'</span><b class="num">'+(sum || !list.length ? fmt(sum) : list.length===1 ? 'חוב אחד' : list.length+' חובות')+'</b></a>'; };
     html += hArea('a-money', 'money', 'כסף', '#finance', 'לפיננסים',
       '<a class="h-money" href="#finance"><span class="h-total num">'+fmt(investmentsTotal(f))+'</span><span class="h-ranges">'
       + [['קצר',shortTotal(f)],['בינוני',mediumTotal(f)],['ארוך',longTotal(f)]].map(function(r){ return '<span>'+r[0]+'<b class="num">'+fmt(r[1])+'</b></span>'; }).join('')
-      + '</span></a>' + (owed || !owes ? debtRow('חייבים לך', owed) : '') + (owes ? debtRow('אתה חייב', owes) : ''));
+      + '</span></a><div class="h-debts">' + debtTile('חייבים לי', 'owed') + debtTile('אני חייב', 'owes') + '</div>');
 
     // 3. Body: food, training, weight
     var dd = dietData(state), today = dietToday(), dweek = dietWeek(dd, dietSunday(today));
@@ -558,8 +590,9 @@
       + hBar('מאמן', st.sim||0, g.sim)+hBar('ימי זכאות', st.credit||0, g.days)+'</a>');
 
     // 5. Everything else: plain buttons
-    html += '<nav class="h-area a-more h-three" aria-label="עוד דפים">'
-      + [['#documents','doc','מסמכים'],['#leisure','leisure','פנאי'],['#plants','plant','צמחים']].map(function(x){
+    var prop = C.propertyInfo(state);
+    html += '<nav class="h-area a-more" aria-label="עוד דפים">'
+      + [['#plants','home','בית'], prop && ['#property','key',esc(prop.name)],['#leisure','leisure','פנאי'],['#documents','doc','מסמכים']].filter(Boolean).map(function(x){
           return '<a class="h-tile" href="'+x[0]+'">'+hIcon(x[1],22)+'<span class="l">'+x[2]+'</span></a>'; }).join('')+'</nav>';
     html += '</div>';
     html += '<footer class="foot">נבנה עבור שחר בורג · מתעדכן אוטומטית עם כל פעולה</footer>';
@@ -587,7 +620,7 @@
     STATE.tasks.forEach(function(t){ byId[t.id] = t; });
     var queue = newOrderIds.slice();
     STATE.tasks = STATE.tasks.map(function(t){
-      if(t.cat === cat){
+      if(t.cat === cat && newOrderIds.indexOf(t.id) >= 0){   // tasks shown under "עכשיו" are not in the list and stay put
         var id = queue.shift();
         return byId[id] || t;
       }
@@ -705,7 +738,39 @@
   }
 
   /* ---------- TASKS PAGE ---------- */
+  // One task line. Used by the tasks page and the apartment page.
+  function taskRowHTML(t, order, drag){
+    var C = window.__DASH__.content, iso = todayIsoDate();
+    // .task-actions and .cat-move are display:contents on desktop (layout
+    // unchanged); on phones they turn into a compact icon cluster so the
+    // task text gets most of the row width.
+    return '<li data-task="'+t.id+'">'
+          + (drag ? '<span class="task-drag-handle" aria-hidden="true">⠿</span>' : '')
+          + '<input type="checkbox" data-action="done" data-task="'+t.id+'" />'
+          + '<span class="txt inline-edit" contenteditable="plaintext-only" dir="rtl" spellcheck="false" data-inline="tasktext" data-task="'+t.id+'" data-ph="טקסט המשימה">'+esc(t.text)+'</span>'
+          + '<span class="task-actions">'
+          + '<label class="due-chip'+(t.due?' on':'')+(t.due && t.due < iso?' late':'')+'" title="תאריך"><span class="num">'+(C.dueLabel(t.due, iso) || 'תאריך')+'</span><input type="date" data-action="due" data-task="'+t.id+'" value="'+esc(t.due||'')+'" aria-label="תאריך למשימה" /></label>'
+          + '<span class="cat-move"><span class="cat-move-icon" aria-hidden="true">⇄</span>'
+          + '<select class="cat-select" data-action="movecat" data-task="'+t.id+'" title="העבר לקטגוריה אחרת">'
+          + order.map(function(c){return '<option value="'+esc(c)+'" '+(c===t.cat?'selected':'')+'>'+esc(c)+'</option>';}).join('')
+          + '<option value="__new__">+ קטגוריה חדשה…</option>'
+          + '</select></span>'
+          + '<button class="star-btn '+(t.urgent?'on':'')+'" data-action="urgent" data-task="'+t.id+'" title="סמן כדחוף">'+(t.urgent?'★':'☆')+'</button>'
+          + (t.cal ? '' : '<button type="button" class="cal-btn" data-action="callink" data-task="'+t.id+'" title="קשר לאירוע ביומן">📅</button>')
+          + (t.note && /^https?:\/\//i.test(t.note) ? '<a class="note-link" href="'+esc(t.note)+'" target="_blank" rel="noopener" title="פתח קישור">🔗</a>' : '')
+          + '</span>'
+          + (t.cal ? '<span class="cal-linked" data-calchip="'+t.id+'"><span data-caltext>טוען…</span><button type="button" class="unlink" data-action="calunlink" data-task="'+t.id+'" title="בטל קישור ליומן">✕</button></span>' : '')
+          + '<input type="text" class="note-input" data-action="note" data-task="'+t.id+'" placeholder="הערה / קישור…" value="'+esc(t.note||'')+'" />'
+          + '</li>';
+  }
+  var OPEN_CATS = {};   // category groups opened in this visit (screen only, never saved)
+  // The apartment's tasks live on its own page; here they show only when they are due now (Shahar, 23.12.2026).
+  function tasksHere(state){
+    var pr = window.__DASH__.content.propertyInfo(state);
+    return state.tasks.filter(function(t){ return !pr || t.cat !== pr.taskCat; });
+  }
   function tasksPageHTML(state){
+    var propInfo = window.__DASH__.content.propertyInfo(state), propCat = propInfo && propInfo.taskCat;
     var order = getCategoryOrder(state);
     var byCat = {};
     order.forEach(function(c){ byCat[c] = []; });
@@ -714,48 +779,32 @@
       byCat[t.cat].push(t);
     });
     var html = backLink();
-    html += '<div class="page-head"><h1>משימות</h1><div class="sub">'+state.tasks.length+' משימות פתוחות</div><div class="sub help">סמן וי כדי לסמן כבוצעה (מוסרת לצמיתות) · סמן ⭑ כדי שתופיע כ״דחוף״ בדף הבית ותעלה אוטומטית לראש הקטגוריה · לחיצה על טקסט המשימה עורכת אותו במקום (Enter לשמירה, Esc לביטול) · 📅 קושר משימה לאירוע ביומן Google ומציג את הזמן שלו בזמן אמת (לא כל משימה חייבת) · בצד ההערה אפשר לרשום קישור או הערה חופשית · גררו את כותרת הקטגוריה (⠿) כדי לשנות את סדר הקטגוריות, וגררו את הידית שליד כל משימה כדי לשנות את סדרה בתוך הקטגוריה</div></div>';
+    html += '<div class="page-head"><h1>משימות</h1><div class="sub">'+tasksHere(state).length+' משימות פתוחות</div><div class="sub help">סמן וי כדי לסמן כבוצעה (מוסרת לצמיתות) · ⭑ או תאריך קרוב מעלים משימה ל״עכשיו״ ולדף הבית · לחיצה על קטגוריה פותחת אותה · לחיצה על ״תאריך״ קובעת או מוחקת תאריך · לחיצה על טקסט המשימה עורכת אותו במקום (Enter לשמירה, Esc לביטול) · 📅 קושר משימה לאירוע ביומן Google ומציג את הזמן שלו בזמן אמת (לא כל משימה חייבת) · בצד ההערה אפשר לרשום קישור או הערה חופשית · גררו את כותרת הקטגוריה (⠿) כדי לשנות את סדר הקטגוריות, וגררו את הידית שליד כל משימה כדי לשנות את סדרה בתוך הקטגוריה</div></div>';
     html += '<div class="panel">';
-    html += '<div class="add-task-panel"><div class="add-task-row">'
+    html += '<details class="add-task-panel"><summary>+ משימה חדשה</summary><div class="add-task-row">'
           + '<input type="text" name="txt" placeholder="משימה חדשה…" />'
           + '<input type="text" name="cat" placeholder="קטגוריה (למשל: כללי)" list="cat-datalist" />'
+          + '<input type="date" name="due" aria-label="תאריך (לא חובה)" />'
           + '<button data-action="addtask">+ הוסף משימה</button>'
           + '</div><datalist id="cat-datalist">'
           + order.map(function(c){return '<option value="'+esc(c)+'">';}).join('')
-          + '</datalist></div>';
+          + '</datalist></details>';
     html += '<div class="panel-body" id="tasks-cat-list">';
     if(state.tasks.length===0){
       html += '<div class="hc-empty" style="padding:18px;">אין משימות פתוחות כרגע 🎉</div>';
     }
+    var now = window.__DASH__.content.tasksNow(state.tasks, todayIsoDate(), 7), inNow = {};
+    now.forEach(function(t){ inNow[t.id] = true; });
+    if(now.length) html += '<div class="task-now"><div class="task-cat"><span class="cat-name">עכשיו</span></div><ul class="tasks task-list">'
+      + now.map(function(t){ return taskRowHTML(t, order, false); }).join('')+'</ul></div>';
     order.forEach(function(cat){
-      html += '<div class="task-cat-group" data-cat="'+esc(cat)+'">';
-      html += '<div class="task-cat"><span class="drag-hint" aria-hidden="true">⠿</span><span class="cat-name">'+esc(cat)+'</span></div>';
-      html += '<ul class="tasks task-list">';
-      byCat[cat].forEach(function(t){
-        // .task-actions and .cat-move are display:contents on desktop (layout
-        // unchanged); on phones they turn into a compact icon cluster so the
-        // task text gets most of the row width.
-        html += '<li data-task="'+t.id+'">'
-              + '<span class="task-drag-handle" aria-hidden="true">⠿</span>'
-              + '<input type="checkbox" data-action="done" data-task="'+t.id+'" />'
-              + '<span class="txt inline-edit" contenteditable="plaintext-only" dir="rtl" spellcheck="false" data-inline="tasktext" data-task="'+t.id+'" data-ph="טקסט המשימה">'+esc(t.text)+'</span>'
-              + '<span class="task-actions">'
-              + '<span class="cat-move"><span class="cat-move-icon" aria-hidden="true">⇄</span>'
-              + '<select class="cat-select" data-action="movecat" data-task="'+t.id+'" title="העבר לקטגוריה אחרת">'
-              + order.map(function(c){return '<option value="'+esc(c)+'" '+(c===t.cat?'selected':'')+'>'+esc(c)+'</option>';}).join('')
-              + '<option value="__new__">+ קטגוריה חדשה…</option>'
-              + '</select></span>'
-              + '<button class="star-btn '+(t.urgent?'on':'')+'" data-action="urgent" data-task="'+t.id+'" title="סמן כדחוף">'+(t.urgent?'★':'☆')+'</button>'
-              + (t.cal ? '' : '<button type="button" class="cal-btn" data-action="callink" data-task="'+t.id+'" title="קשר לאירוע ביומן">📅</button>')
-              + (t.note && /^https?:\/\//i.test(t.note) ? '<a class="note-link" href="'+esc(t.note)+'" target="_blank" rel="noopener" title="פתח קישור">🔗</a>' : '')
-              + '</span>'
-              + (t.cal ? '<span class="cal-linked" data-calchip="'+t.id+'"><span data-caltext>טוען…</span><button type="button" class="unlink" data-action="calunlink" data-task="'+t.id+'" title="בטל קישור ליומן">✕</button></span>' : '')
-              + '<input type="text" class="note-input" data-action="note" data-task="'+t.id+'" placeholder="הערה / קישור…" value="'+esc(t.note||'')+'" />'
-              + '</li>';
-      });
-      html += '</ul></div>';
+      var list = byCat[cat].filter(function(t){ return !inNow[t.id]; });
+      if(!list.length || cat===propCat) return;
+      html += '<div class="task-cat-group'+(OPEN_CATS[cat]?' open':'')+'" data-cat="'+esc(cat)+'">';
+      html += '<div class="task-cat"><span class="drag-hint" aria-hidden="true">⠿</span><button type="button" class="cat-toggle" data-action="cattoggle" aria-expanded="'+(OPEN_CATS[cat]?'true':'false')+'"><span class="cat-name">'+esc(cat)+'</span><span class="cat-n num">'+list.length+'</span></button></div>';
+      html += '<ul class="tasks task-list">'+list.map(function(t){ return taskRowHTML(t, order, true); }).join('')+'</ul></div>';
     });
-    html += '</div></div>';
+    html += '</div></div>' + borrowedHTML(state);
     return html;
   }
 
@@ -1308,41 +1357,47 @@
   }
 
   /* ---------- DEBTS PAGE ---------- */
+  // Debts (23.12.2026): one line per debt, name and amount. A tap opens the details, editing and closing the debt.
+  var OPEN_DEBTS = {};   // screen only, never saved
   function debtItemHTML(d){
     var ce = ' contenteditable="plaintext-only" dir="rtl" spellcheck="false" data-debt="'+d.id+'"';
-    return '<div class="debt-item">'
-      + '<button type="button" class="del-t-btn debt-del" data-action="deldebt" data-debt="'+d.id+'" title="סגור / מחק">✕</button>'
-      + '<span class="who inline-edit"'+ce+' data-inline="debtperson" data-ph="שם">'+esc(d.person)+'</span>'
-      + '<span class="item inline-edit"'+ce+' data-inline="debtitem" data-ph="מה/כמה (למשל 500 ₪)">'+esc(d.item)+'</span>'
-      + '<span class="note inline-edit inline-note'+(d.note?'':' is-empty')+'"'+ce+' data-inline="debtnote" data-ph="הערה…">'+esc(d.note||'')+'</span>'
-      + '</div>';
+    var isMoney = window.__DASH__.content.isMoneyDebt(d);
+    var field = function(label, kind, val, ph){
+      return '<div class="debt-f"><span>'+label+'</span><span class="inline-edit'+(val?'':' is-empty')+'"'+ce+' data-inline="'+kind+'" data-ph="'+ph+'">'+esc(val||'')+'</span></div>'; };
+    return '<details class="debt-row" data-debtrow="'+d.id+'"'+(OPEN_DEBTS[d.id]?' open':'')+'><summary><span>'+esc(isMoney ? d.person : d.item)
+      + (isMoney ? '' : '<small>'+esc(d.person)+'</small>')+'</span>'+(isMoney ? '<b class="num">'+esc(d.item)+'</b>' : '')+'</summary>'
+      + '<div class="debt-body">'+field('שם','debtperson',d.person,'שם')+field(isMoney ? 'כמה' : 'מה','debtitem',d.item,isMoney ? '500 ₪' : 'ספר')+field('הערה','debtnote',d.note,'הערה…')
+      + '<button type="button" class="debt-close" data-action="deldebt" data-debt="'+d.id+'">'+(isMoney ? 'הוסדר' : 'הוחזר')+', להוריד מהרשימה</button></div></details>';
+  }
+
+  function debtAddHTML(cls, title, owed, owes, itemPh){
+    return '<details class="'+cls+' debt-new"><summary>'+title+'</summary><div class="add-task-row debt-add-row">'
+          + '<select name="debtdir" aria-label="מי חייב">'+(itemPh==='ספר' ? '<option value="owes">'+owes+'</option><option value="owed">'+owed+'</option>' : '<option value="owed">'+owed+'</option><option value="owes">'+owes+'</option>')+'</select>'
+          + '<input type="text" name="debtperson" placeholder="שם" />'
+          + '<input type="text" name="debtitem" placeholder="'+itemPh+'" />'
+          + '<input type="text" name="debtnote" placeholder="הערה (לא חובה)" />'
+          + '<button type="button" data-action="adddebt">הוסף</button></div></details>';
+  }
+  // Borrowed things, on the tasks page: what to give back and what to get back.
+  function borrowedHTML(state){
+    var C = window.__DASH__.content, things = (state.debts||[]).filter(function(d){ return !C.isMoneyDebt(d); });
+    var group = function(dir, title){
+      var list = things.filter(function(d){ return d.direction===dir; });
+      return list.length ? '<h3>'+title+'</h3><div class="h-box">'+list.map(debtItemHTML).join('')+'</div>' : ''; };
+    return '<section class="h-area a-tasks borrowed"><div class="h-area-head"><h2>דברים שהושאלו</h2></div>'
+      + group('owes', 'להחזיר') + group('owed', 'לקבל בחזרה') + debtAddHTML('', '+ דבר שהושאל', 'לקבל בחזרה', 'להחזיר', 'ספר')+'</section>';
   }
 
   function debtsPageHTML(state){
-    var owes = state.debts.filter(function(d){return d.direction==='owes';});
-    var owed = state.debts.filter(function(d){return d.direction==='owed';});
-    var html = backLink();
-    html += '<div class="page-head"><h1>חובות והלוואות</h1><div class="sub help">חובות לא רשמיים בין שחר לאנשים פרטיים בלבד — הלוואות בנקאיות מתועדות תחת פיננסים · לחיצה על שם, סכום/פריט או הערה עורכת אותם במקום (Enter לשמירה, Esc לביטול) · ✕ סוגר/מוחק חוב שהוסדר</div></div>';
-    html += '<div class="panel">';
-    html += '<div class="add-task-panel"><div class="add-task-row debt-add-row">'
-          + '<select name="debtdir"><option value="owes">שחר חייב ל…</option><option value="owed">חייב/ת לשחר</option></select>'
-          + '<input type="text" name="debtperson" placeholder="שם" />'
-          + '<input type="text" name="debtitem" placeholder="מה/כמה (למשל 500 ₪ או ספר)" />'
-          + '<input type="text" name="debtnote" placeholder="הערה (לא חובה)" />'
-          + '<button type="button" data-action="adddebt">+ הוסף</button>'
-          + '</div></div>';
-    html += '<div class="debt-group"><h3>שחר חייב ל:</h3>';
-    if(owes.length===0){ html += '<div class="debt-empty">אין כרגע</div>'; }
-    owes.forEach(function(d){
-      html += debtItemHTML(d);
-    });
-    html += '</div>';
-    html += '<div class="debt-group"><h3>חייבים לשחר</h3>';
-    if(owed.length===0){ html += '<div class="debt-empty">אין כרגע</div>'; }
-    owed.forEach(function(d){
-      html += debtItemHTML(d);
-    });
-    html += '</div></div>';
+    var C = window.__DASH__.content;
+    var group = function(dir, cls, title){
+      var list = state.debts.filter(function(d){ return d.direction===dir && C.isMoneyDebt(d); }), sum = sumDebtAmount(list);
+      return '<section class="h-area '+cls+'"><div class="h-area-head"><h2>'+title+'</h2>'+(sum ? '<b class="debt-sum num">'+fmt(sum)+'</b>' : '')+'</div><div class="h-box">'
+        + (list.length ? list.map(debtItemHTML).join('') : '<div class="h-task"><span>אין כרגע</span></div>')+'</div></section>';
+    };
+    var html = '<div class="page-head"><h1>חובות</h1></div><div class="h-areas debts">'
+      + group('owed', 'a-body', 'חייבים לי') + group('owes', 'a-tasks', 'אני חייב');
+    html += debtAddHTML('h-area a-docs', '+ חוב חדש', 'חייבים לי', 'אני חייב', '500 ₪') + '</div>';
     return html;
   }
 
@@ -1960,8 +2015,39 @@
     });
   }
 
+  /* ---------- APARTMENT PAGE ----------
+     Everything is data: state.property (see content.js), finance.realEstate, the tasks of its category, its documents. */
+  function propertyPageHTML(state){
+    var C = window.__DASH__.content, pr = C.propertyInfo(state), iso = todayIsoDate();
+    if(!pr) return documentsPageHTML(state);
+    var re = (state.finance && state.finance.realEstate) || {}, order = getCategoryOrder(state);
+    var money = function(n){ return n==null ? '—' : '<span dir="ltr">'+(n<0?'−':'')+Math.abs(Math.round(n)).toLocaleString('en-US')+'</span>'; };
+    var dmy = function(d){ return Number(d.slice(8))+'.'+Number(d.slice(5,7))+'.'+d.slice(0,4); };
+    var html = backLink() + '<div class="page-head"><h1>'+esc(pr.name)+'</h1></div><div class="h-areas p-areas">';
+    html += hArea('a-body', 'money', 'כסף', '#finance', 'לפיננסים', '<div class="h-three">'
+      + hTile('#finance', 'שכירות', money(re.monthlyRent), ['₪ לחודש']) + hTile('#finance', 'משכנתא', money(re.monthlyMortgage), ['₪ לחודש'])
+      + hTile('#finance', 'הפרש', money(re.monthlyNet), ['₪ לחודש'])+'</div>');
+    if(pr.dates.length) html += '<section class="h-area a-fly"><div class="h-area-head"><span class="h-area-ic">'+hIcon('bell',19)+'</span><h2>תאריכים</h2></div><div class="h-box">'
+      + pr.dates.map(function(d){ return '<div class="h-task"><span>'+esc(d.name)+(d.note?'<small>'+esc(d.note)+'</small>':'')+'</span><em class="num">'+(d.date ? dmy(d.date) : 'חסר תאריך')+'</em></div>'; }).join('')+'</div></section>';
+    html += '<section class="h-area a-tasks p-wide"><div class="h-area-head"><span class="h-area-ic">'+hIcon('tasks',19)+'</span><h2>משימות</h2><span class="h-area-more num">'+pr.tasks.length+'</span></div><div class="h-box">'
+      + (pr.tasks.length ? '<ul class="tasks task-list">'+pr.tasks.map(function(t){ return taskRowHTML(t, order, false); }).join('')+'</ul>' : '<div class="h-task"><span>אין משימות פתוחות</span></div>')+'</div>'
+      + (pr.taskCat ? '<details class="debt-new"><summary>+ משימה חדשה</summary><div class="add-task-row"><input type="text" name="txt" placeholder="משימה חדשה…" /><input type="hidden" name="cat" value="'+esc(pr.taskCat)+'" /><input type="date" name="due" aria-label="תאריך (לא חובה)" /><button data-action="addtask">הוסף</button></div></details>' : '')+'</section>';
+    if(pr.docs.length) html += '<section class="h-area a-docs p-wide"><div class="h-area-head"><span class="h-area-ic">'+hIcon('doc',19)+'</span><h2>מסמכים</h2></div><div class="h-box doc-list">'+pr.docs.map(function(d){ return docRowHTML(d, iso); }).join('')+'</div></section>';
+    return html+'</div>';
+  }
+
   /* ---------- DOCUMENTS PAGE (מסמכים) ----------
      Links to files in Shahar's private Drive. The list is data (state.documents, see content.js), never code. */
+  function docRowHTML(d, iso){
+    var C = window.__DASH__.content, sub = [];
+    if(d.expires){
+      var n = C.daysUntil(d.expires, iso);
+      sub.push((n < 0 ? 'פג ב-' : 'בתוקף עד ')+Number(d.expires.slice(8))+'.'+Number(d.expires.slice(5,7))+'.'+d.expires.slice(0,4));
+    }
+    if(d.note) sub.push(esc(d.note));
+    return '<a class="h-row" href="'+esc(d.url)+'" target="_blank" rel="noopener noreferrer">'+hIcon('doc',22)
+      + '<span class="h-row-t"><span class="t">'+esc(d.name)+'</span>'+(sub.length ? '<span class="s">'+sub.join(' · ')+'</span>' : '')+'</span>'+hIcon('chev',18)+'</a>';
+  }
   function documentsPageHTML(state){
     var groups = window.__DASH__.content.documentGroups(state);
     var html = backLink() + '<div class="page-head"><h1>מסמכים</h1></div>';
@@ -1969,8 +2055,7 @@
     groups.forEach(function(g){
       html += '<div class="panel"><div class="panel-head"><h2>'+esc(g.name)+'</h2></div><div class="doc-list">';
       g.items.forEach(function(d){
-        html += '<a class="h-row" href="'+esc(d.url)+'" target="_blank" rel="noopener noreferrer">'+hIcon('doc',22)
-          + '<span class="h-row-t"><span class="t">'+esc(d.name)+'</span>'+(d.note ? '<span class="s">'+esc(d.note)+'</span>' : '')+'</span>'+hIcon('chev',18)+'</a>';
+        html += docRowHTML(d, todayIsoDate());
       });
       html += '</div></div>';
     });
@@ -2725,7 +2810,8 @@
     '#diet': dietPageHTML,
     '#sorties': sortiesPageHTML,
     '#plants': plantsPageHTML,
-    '#documents': documentsPageHTML
+    '#documents': documentsPageHTML,
+    '#property': propertyPageHTML
   };
 
   function currentRoute(){
@@ -3021,6 +3107,36 @@
         scheduleSave();
       });
     });
+    document.querySelectorAll('input[data-action="due"]').forEach(function(inp){
+      inp.addEventListener('click', function(){ try{ inp.showPicker(); }catch(e){} });
+      inp.addEventListener('change', function(){
+        var t = STATE.tasks.find(function(x){return x.id===inp.getAttribute('data-task');});
+        if(!t) return;
+        if(inp.value) t.due = inp.value; else delete t.due;
+        scheduleSave();
+      });
+    });
+    document.querySelectorAll('[data-action="cattoggle"]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var g = btn.closest('.task-cat-group'), on = g.classList.toggle('open');
+        OPEN_CATS[g.getAttribute('data-cat')] = on;
+        btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+      });
+    });
+    // "handled" needs two taps, so a touch while scrolling never hides an item.
+    document.querySelectorAll('[data-action="attdone"]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        if(!btn.classList.contains('ask')){
+          btn.classList.add('ask'); btn.textContent = 'טופל?';
+          setTimeout(function(){ btn.classList.remove('ask'); btn.textContent = '✓'; }, 4000);
+          return;
+        }
+        var done = Object.assign({}, STATE.attentionDone || {});
+        done[btn.getAttribute('data-key')] = btn.getAttribute('data-date');
+        STATE.attentionDone = done;
+        scheduleSave();
+      });
+    });
     document.querySelectorAll('.star-btn[data-action="urgent"]').forEach(function(btn){
       btn.addEventListener('click', function(){
         var id = btn.getAttribute('data-task');
@@ -3066,7 +3182,9 @@
       });
     });
     initDragReorder(document.getElementById('tasks-cat-list'), '.task-cat-group', '.task-cat .drag-hint', function(list){
-      STATE.categoryOrder = list.map(function(el){ return el.getAttribute('data-cat'); });
+      // Categories whose tasks are all under "עכשיו" are not on screen: they keep their place.
+      var shown = list.map(function(el){ return el.getAttribute('data-cat'); }), q = shown.slice();
+      STATE.categoryOrder = getCategoryOrder(STATE).map(function(c){ return shown.indexOf(c) >= 0 ? q.shift() : c; });
       scheduleSave();
     });
     document.querySelectorAll('.task-cat-group').forEach(function(group){
@@ -3120,7 +3238,11 @@
         var txt = txtEl.value.trim();
         var cat = catEl.value.trim() || 'כללי';
         if(!txt) return;
-        STATE.tasks.push({id:'t_'+Date.now()+'_'+Math.floor(Math.random()*1000), cat:cat, text:txt, urgent:false});
+        var item = {id:'t_'+Date.now()+'_'+Math.floor(Math.random()*1000), cat:cat, text:txt, urgent:false};
+        var dueEl = document.querySelector('.add-task-row input[name="due"]');
+        if(dueEl && dueEl.value) item.due = dueEl.value;
+        STATE.tasks.push(item);
+        OPEN_CATS[cat] = true;
         scheduleSave();
       };
       addBtn.addEventListener('click', doAdd);
@@ -3222,6 +3344,9 @@
         inp.addEventListener('keydown', function(e){ if(e.key==='Enter'){ doAddDebt(); } });
       });
     }
+    document.querySelectorAll('[data-debtrow]').forEach(function(el){
+      el.addEventListener('toggle', function(){ OPEN_DEBTS[el.getAttribute('data-debtrow')] = el.open; });
+    });
     document.querySelectorAll('[data-action="deldebt"]').forEach(function(btn){
       btn.addEventListener('click', function(){
         var id = btn.getAttribute('data-debt');
