@@ -25,6 +25,16 @@ test('yahoo: no bars → previousClose, and chartPreviousClose only for a one-da
   assert.equal(yahooQuote({ meta: { regularMarketPrice: 110, regularMarketTime: day(9), chartPreviousClose: 100 }, timestamp: [day(9)], indicators: { quote: [{ close: [110] }] } }).changePct, 10);
   assert.throws(() => yahooQuote({ meta: { regularMarketPrice: 0 } }));
 });
+test('yahoo: the official previous close wins over the bars', () => {
+  assert.equal(yahooQuote(yres([200, 195, 190, 100, 178.67], { previousClose: 186.64 })).changePct, -4.27);
+  // range=1d with many intraday bars: chartPreviousClose is yesterday
+  const r = { meta: { regularMarketPrice: 110, regularMarketTime: day(9, 16), gmtoffset: -18000, chartPreviousClose: 100, range: '1d' },
+    timestamp: [day(9, 15), day(9, 16)], indicators: { quote: [{ close: [109, 110] }] } };
+  assert.equal(yahooQuote(r).changePct, 10);
+});
+test('yahoo: yesterday\'s bar is empty → no change, never the change against the day before it', () => {
+  assert.equal(yahooQuote(yres([200, 195, 190, null, 178.67])).changePct, null);
+});
 test('maya: price and change found by name at any depth', () => {
   assert.deepEqual(mayaQuote({ UnitValuePrice: 245.1, DayYield: -0.31 }), { price: 245.1, changePct: -0.31, src: 'maya' });
   assert.deepEqual(mayaQuote({ data: { fund: { sellPrice: '245.10', dailyYield: '0.12' } } }), { price: 245.1, changePct: 0.12, src: 'maya' });

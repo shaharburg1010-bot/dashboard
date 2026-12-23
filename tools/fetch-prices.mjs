@@ -24,7 +24,7 @@ async function yahoo(symbol) {
   let err;
   for (const host of ['query1', 'query2']) {
     try {
-      const j = await get(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=5d`);
+      const j = await get(`https://${host}.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=5m&range=1d`);
       return yahooQuote(j.chart.result[0]);
     } catch (e) { err = e; }
   }

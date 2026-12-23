@@ -3,9 +3,11 @@
 const round = (x, d = 4) => Math.round(x * 10 ** d) / 10 ** d;
 const num = (v) => { const n = typeof v === 'string' ? Number(v.replace(/[,₪%\s]/g, '')) : Number(v); return isFinite(n) ? n : NaN; };
 
-// Yahoo chart API (v8). The daily change is measured against the last close of the PREVIOUS trading
-// day. meta.chartPreviousClose is NOT that: it is the close before the first bar of the requested
-// range (range=5d → five days back), which made daily changes like NVDA −11.6% instead of −4.3%.
+// Yahoo chart API (v8). The daily change is measured against the official close of the PREVIOUS trading day.
+// Ask for range=1d: there meta.previousClose / chartPreviousClose IS that close. Daily bars of a longer range are
+// only a fallback, because Yahoo sometimes leaves a day empty (22.12.2026: close null) and the change then came out
+// against the day before it (ONTO -8.2% instead of 0%). With an empty day in between, better no change than a wrong one.
+// In a longer range chartPreviousClose is the close before its first bar (range=5d -> five days back), never yesterday.
 export function yahooQuote(result) {
   const m = result && result.meta;
   if (!m) throw new Error('yahoo: no meta');
@@ -15,10 +17,9 @@ export function yahooQuote(result) {
   const dayOf = (sec) => new Date(sec * 1000 + off).toISOString().slice(0, 10);
   const today = dayOf(m.regularMarketTime);
   const ts = result.timestamp || [], closes = (((result.indicators || {}).quote || [])[0] || {}).close || [];
-  let prev = null;
-  for (let i = 0; i < ts.length; i++) if (closes[i] > 0 && dayOf(ts[i]) < today) prev = closes[i];
-  if (!(prev > 0)) prev = num(m.previousClose);
-  if (!(prev > 0) && ts.length <= 1) prev = num(m.chartPreviousClose);   // range=1d: this IS yesterday
+  let prev = num(m.previousClose);
+  if (!(prev > 0) && (m.range === '1d' || ts.length <= 1)) prev = num(m.chartPreviousClose);
+  if (!(prev > 0)) for (let i = 0; i < ts.length; i++) if (dayOf(ts[i]) < today) prev = closes[i] > 0 ? closes[i] : null;
   return {
     price: round(price),
     changePct: prev > 0 ? round((price / prev - 1) * 100, 2) : null,
