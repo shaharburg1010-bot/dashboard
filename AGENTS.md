@@ -59,6 +59,11 @@ If the answer is no, move it into the data first. Example: the plants page (`pla
 `legacy.js` is plain old-style JavaScript (`var`, string-built HTML). Keep that style inside it.
 Always pass user text through `esc()` when building HTML.
 
+## One design for every page (Shahar, 23.12.2026)
+Every page looks like the home page. A subject is one coloured area (`.panel` / `.fb-tile` / `.h-area`, colour from `PAGE_TINT`)
+with a white box inside. What is long or rarely needed is folded (`foldAttr(key)`), adding is a closed "+ ..." line (`addFold`),
+and drag handles and ✕ marks appear only after "עריכה" (`editBtn`). No stars, no explanations under headings, no loud red.
+
 ## Changing a screen: the steps
 1. `cd ~/dashboard && git pull`
 2. Make the change. Keep it small.

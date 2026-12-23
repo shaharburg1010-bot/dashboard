@@ -280,3 +280,26 @@
 
 /* yearly charges tile */
 .fb-yr-soon { color: var(--fb-text); font-weight: 600; }
+
+
+/* ---- One design for every page (23.12.2026): a tile is a coloured area with a white box, like the home page ---- */
+.page .fb-head h1 { font-family: 'Heebo', sans-serif; font-weight: 800; }
+.sub-tabs ~ .page .fb-head h1 { display: none; }
+.sub-tabs ~ .page .fb-head { margin-bottom: 10px; justify-content: flex-end; }
+.page .fb-grid { gap: 14px; margin-bottom: 14px; }
+.page .fb-tile { border-radius: 22px; padding: 16px; background: var(--t); box-shadow: none; }
+.page .fb-tile.fb-hero { background: var(--hero); }
+.page .fb-title { font-size: 21px; font-weight: 800; color: var(--c); margin: 0; align-items: center; justify-content: flex-start; flex-wrap: nowrap; gap: 10px; }
+.page .fb-title > span:first-child { flex: 1; min-width: 0; }
+.page .fb-title .fb-title-note { font-size: 14px; color: var(--c); font-weight: 500; }
+.page .fb-in { background: var(--surface); border-radius: 15px; padding: 14px; margin-top: 12px; }
+.page .fb-principle { border: 0; border-radius: 22px; margin: 0 0 14px; padding: 16px; background: #F4F0E4; font-size: 15px; }
+.page .fb-principle b { font-size: 17px; color: #6E6239; }
+.page .fb-logic { border: 0; margin: 0; padding: 0; }
+.page .fb-logic > h2, .page .fb-subhead h2 { font-size: 21px; font-weight: 800; }
+.page .fb-logic > h2 { margin: 26px 6px 12px; }
+.page .fb-subhead { margin: 12px 6px 0; }
+.page .fb-theme { margin: 0; font-size: 16px; color: var(--text); }
+.page .fb-more summary { background: var(--t); color: var(--c); font-size: 14px; padding: 7px 14px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .page .fb-principle { background: #2E2B20; } :root:not([data-theme="light"]) .page .fb-principle b { color: #D3C695; } }
+.page .fb-grid { align-items: start; }

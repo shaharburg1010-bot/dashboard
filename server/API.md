@@ -68,6 +68,13 @@ Showing something new needs a change in the app code, not only in the data.
 optional `note` (one short line, e.g. an expiry date). Groups show in the order they first appear.
 Add one with `POST /v1/set`, path `documents.<list length>`; change one with `documents.<position>.name`.
 To remove one, set `documents` to the full remaining list with `"replace": true`. Never put an ID or account number here.
+Optional `expires` (`YYYY-MM-DD`) and `warnDays` (default in `content.js`) put the document on the home page before it expires.
+
+## Tasks, the apartment page and "worth handling"
+- A task may have `due` (`YYYY-MM-DD`): a task due within the coming week shows under "עכשיו" and on the home page.
+- `property` (area `tasks`) builds the apartment page: `name`, `taskCat` (tasks with this `cat` live on that page and not on the
+  tasks page), `docGroup` (its group in `documents`), `policies`, and `dates` (a list of `id`, `name`, `date`, `warnDays`).
+- `attentionDone` remembers which home page reminders Shahar marked as handled. The app writes it.
 
 ## The investment portfolio comes from a file (since 20.11.2026)
 Holdings abroad (`ibkr.holdings` quantities and costs), the bank funds (`bank.securitiesBreakdown` units),

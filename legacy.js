@@ -512,6 +512,34 @@
     return '<svg class="h-ic" width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+HICON[name]+'</svg>';
   }
   // Home page (23.12.2026): one named, coloured area per subject; nothing appears in two areas.
+  /* One design for every page (Shahar, 23.12.2026): a coloured area per subject, white boxes inside, like the home page.
+     What is big or rare is folded, "+ ..." opens an add form, and "עריכה" shows the drag handles and the ✕ marks.
+     These maps are screen only and never saved. */
+  var OPEN_FOLDS = {}, EDITING = {};
+  function addFold(title, inner){ return '<details class="add-fold"><summary>+ '+title+'</summary>'+inner+'</details>'; }
+  function editBtn(key){ return '<button type="button" class="edit-toggle" data-editkey="'+esc(key)+'">'+(EDITING[key] ? 'סיום עריכה' : 'עריכה')+'</button>'; }
+  function foldAttr(key){ return ' data-fold="'+esc(key)+'"'; }
+  function editCls(key){ return EDITING[key] ? ' editing' : ''; }
+  var PAGE_TINT = {'#tasks':'a-tasks','#finance':'a-tasks','#debts':'a-tasks','#property':'a-tasks','#diet':'a-body','#sports':'a-body','#sorties':'a-fly','#plants':'a-body','#leisure':'a-att','#documents':'a-docs'};
+  // Runs after a page is drawn: opens and closes the folded areas.
+  function bindFolds(root){
+    root.querySelectorAll('[data-fold]').forEach(function(el){
+      var key = el.getAttribute('data-fold'), head = el.firstElementChild;
+      if(!head) return;
+      head.classList.add('fold-head'); head.setAttribute('role', 'button'); head.tabIndex = 0;
+      var show = function(){ el.classList.toggle('open', !!OPEN_FOLDS[key]); head.setAttribute('aria-expanded', OPEN_FOLDS[key] ? 'true' : 'false'); };
+      var flip = function(e){
+        if(e.target !== head && e.target.closest('button,a,input,select,[contenteditable],.leisure-sec-drag,.drag-hint')) return;
+        if(e.type === 'keydown'){ if(e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); }
+        OPEN_FOLDS[key] = !OPEN_FOLDS[key]; show();
+      };
+      head.addEventListener('click', flip); head.addEventListener('keydown', flip);
+      show();
+    });
+    root.querySelectorAll('.edit-toggle').forEach(function(b){
+      b.addEventListener('click', function(){ var k = b.getAttribute('data-editkey'); EDITING[k] = !EDITING[k]; render(); });
+    });
+  }
   function hArea(cls, icon, title, href, more, body){
     return '<section class="h-area '+cls+'"><a class="h-area-head" href="'+href+'"><span class="h-area-ic">'+hIcon(icon,19)+'</span><h2>'+title+'</h2>'
       + (more ? '<span class="h-area-more num">'+more+' ‹</span>' : '')+'</a>'+body+'</section>';
@@ -738,30 +766,29 @@
   }
 
   /* ---------- TASKS PAGE ---------- */
-  // One task line. Used by the tasks page and the apartment page.
+  // One task line, used by the tasks page and the apartment page: done, text and date. A tap on the text opens the rest.
+  var OPEN_TASKS = {};   // screen only, never saved
   function taskRowHTML(t, order, drag){
-    var C = window.__DASH__.content, iso = todayIsoDate();
-    // .task-actions and .cat-move are display:contents on desktop (layout
-    // unchanged); on phones they turn into a compact icon cluster so the
-    // task text gets most of the row width.
-    return '<li data-task="'+t.id+'">'
+    var C = window.__DASH__.content, iso = todayIsoDate(), link = /^https?:\/\//i.test(t.note||''), open = !!OPEN_TASKS[t.id];
+    return '<li data-task="'+t.id+'" class="tk'+(open?' open':'')+'"><div class="tk-line">'
           + (drag ? '<span class="task-drag-handle" aria-hidden="true">⠿</span>' : '')
-          + '<input type="checkbox" data-action="done" data-task="'+t.id+'" />'
-          + '<span class="txt inline-edit" contenteditable="plaintext-only" dir="rtl" spellcheck="false" data-inline="tasktext" data-task="'+t.id+'" data-ph="טקסט המשימה">'+esc(t.text)+'</span>'
-          + '<span class="task-actions">'
-          + '<label class="due-chip'+(t.due?' on':'')+(t.due && t.due < iso?' late':'')+'" title="תאריך"><span class="num">'+(C.dueLabel(t.due, iso) || 'תאריך')+'</span><input type="date" data-action="due" data-task="'+t.id+'" value="'+esc(t.due||'')+'" aria-label="תאריך למשימה" /></label>'
-          + '<span class="cat-move"><span class="cat-move-icon" aria-hidden="true">⇄</span>'
-          + '<select class="cat-select" data-action="movecat" data-task="'+t.id+'" title="העבר לקטגוריה אחרת">'
+          + '<input type="checkbox" data-action="done" data-task="'+t.id+'" aria-label="בוצע: '+esc(t.text)+'" />'
+          + '<button type="button" class="tk-open" data-action="taskopen" aria-expanded="'+open+'"><span>'+esc(t.text)+(t.note && !link ? '<small>'+esc(t.note)+'</small>' : '')+'</span></button>'
+          + (link ? '<a class="tk-link" href="'+esc(t.note)+'" target="_blank" rel="noopener">קישור</a>' : '')
+          + (t.due ? '<em class="num'+(t.due < iso ? ' late' : '')+'">'+C.dueLabel(t.due, iso)+'</em>' : '')
+          + '</div>'
+          + (t.cal ? '<span class="cal-linked" data-calchip="'+t.id+'"><span data-caltext>טוען…</span></span>' : '')
+          + '<div class="tk-more">'
+          + '<label class="tk-f"><span>משימה</span><span class="txt inline-edit" contenteditable="plaintext-only" dir="rtl" spellcheck="false" data-inline="tasktext" data-task="'+t.id+'" data-ph="טקסט המשימה">'+esc(t.text)+'</span></label>'
+          + '<label class="tk-f"><span>תאריך</span><input type="date" data-action="due" data-task="'+t.id+'" value="'+esc(t.due||'')+'" /></label>'
+          + '<label class="tk-f"><span>נושא</span><span class="cat-move"><select class="cat-select" data-action="movecat" data-task="'+t.id+'">'
           + order.map(function(c){return '<option value="'+esc(c)+'" '+(c===t.cat?'selected':'')+'>'+esc(c)+'</option>';}).join('')
-          + '<option value="__new__">+ קטגוריה חדשה…</option>'
-          + '</select></span>'
-          + '<button class="star-btn '+(t.urgent?'on':'')+'" data-action="urgent" data-task="'+t.id+'" title="סמן כדחוף">'+(t.urgent?'★':'☆')+'</button>'
-          + (t.cal ? '' : '<button type="button" class="cal-btn" data-action="callink" data-task="'+t.id+'" title="קשר לאירוע ביומן">📅</button>')
-          + (t.note && /^https?:\/\//i.test(t.note) ? '<a class="note-link" href="'+esc(t.note)+'" target="_blank" rel="noopener" title="פתח קישור">🔗</a>' : '')
-          + '</span>'
-          + (t.cal ? '<span class="cal-linked" data-calchip="'+t.id+'"><span data-caltext>טוען…</span><button type="button" class="unlink" data-action="calunlink" data-task="'+t.id+'" title="בטל קישור ליומן">✕</button></span>' : '')
-          + '<input type="text" class="note-input" data-action="note" data-task="'+t.id+'" placeholder="הערה / קישור…" value="'+esc(t.note||'')+'" />'
-          + '</li>';
+          + '<option value="__new__">+ נושא חדש…</option></select></span></label>'
+          + '<label class="tk-f"><span>הערה</span><input type="text" class="note-input" data-action="note" data-task="'+t.id+'" placeholder="הערה או קישור" value="'+esc(t.note||'')+'" /></label>'
+          + '<div class="tk-btns"><button type="button" class="soft-btn" data-action="urgent" data-task="'+t.id+'">'+(t.urgent ? 'להוריד מ״עכשיו״' : 'להעלות ל״עכשיו״')+'</button>'
+          + (t.cal ? '<button type="button" class="soft-btn" data-action="calunlink" data-task="'+t.id+'">לנתק מהיומן</button>'
+                   : '<button type="button" class="soft-btn cal-btn" data-action="callink" data-task="'+t.id+'">לקשר ליומן</button>')
+          + '</div></div></li>';
   }
   var OPEN_CATS = {};   // category groups opened in this visit (screen only, never saved)
   // The apartment's tasks live on its own page; here they show only when they are due now (Shahar, 23.12.2026).
@@ -779,32 +806,27 @@
       byCat[t.cat].push(t);
     });
     var html = backLink();
-    html += '<div class="page-head"><h1>משימות</h1><div class="sub">'+tasksHere(state).length+' משימות פתוחות</div><div class="sub help">סמן וי כדי לסמן כבוצעה (מוסרת לצמיתות) · ⭑ או תאריך קרוב מעלים משימה ל״עכשיו״ ולדף הבית · לחיצה על קטגוריה פותחת אותה · לחיצה על ״תאריך״ קובעת או מוחקת תאריך · לחיצה על טקסט המשימה עורכת אותו במקום (Enter לשמירה, Esc לביטול) · 📅 קושר משימה לאירוע ביומן Google ומציג את הזמן שלו בזמן אמת (לא כל משימה חייבת) · בצד ההערה אפשר לרשום קישור או הערה חופשית · גררו את כותרת הקטגוריה (⠿) כדי לשנות את סדר הקטגוריות, וגררו את הידית שליד כל משימה כדי לשנות את סדרה בתוך הקטגוריה</div></div>';
-    html += '<div class="panel">';
-    html += '<details class="add-task-panel"><summary>+ משימה חדשה</summary><div class="add-task-row">'
-          + '<input type="text" name="txt" placeholder="משימה חדשה…" />'
-          + '<input type="text" name="cat" placeholder="קטגוריה (למשל: כללי)" list="cat-datalist" />'
-          + '<input type="date" name="due" aria-label="תאריך (לא חובה)" />'
-          + '<button data-action="addtask">+ הוסף משימה</button>'
-          + '</div><datalist id="cat-datalist">'
-          + order.map(function(c){return '<option value="'+esc(c)+'">';}).join('')
-          + '</datalist></details>';
-    html += '<div class="panel-body" id="tasks-cat-list">';
-    if(state.tasks.length===0){
-      html += '<div class="hc-empty" style="padding:18px;">אין משימות פתוחות כרגע 🎉</div>';
-    }
+    html += '<div class="page-head"><h1>משימות</h1><div class="sub help">העיגול מסמן משימה כבוצעה ומוריד אותה מהרשימה · לחיצה על משימה פותחת אותה: טקסט, תאריך, נושא, הערה וקישור ליומן · ״להעלות לעכשיו״ או תאריך בשבוע הקרוב מעלים אותה לראש הדף ולדף הראשי · לחיצה על נושא פותחת אותו · ״עריכה״ מאפשרת לגרור נושאים ומשימות</div></div>';
+    html += '<div class="h-areas">';
     var now = window.__DASH__.content.tasksNow(state.tasks, todayIsoDate(), 7), inNow = {};
     now.forEach(function(t){ inNow[t.id] = true; });
-    if(now.length) html += '<div class="task-now"><div class="task-cat"><span class="cat-name">עכשיו</span></div><ul class="tasks task-list">'
-      + now.map(function(t){ return taskRowHTML(t, order, false); }).join('')+'</ul></div>';
-    order.forEach(function(cat){
+    html += '<section class="h-area a-tasks p-wide"><div class="h-area-head"><span class="h-area-ic">'+hIcon('tasks',19)+'</span><h2>עכשיו</h2></div><div class="h-box">'
+      + (now.length ? '<ul class="tasks task-list">'+now.map(function(t){ return taskRowHTML(t, order, false); }).join('')+'</ul>' : '<div class="h-task"><span>אין משהו דחוף</span></div>')+'</div>'
+      + addFold('משימה חדשה', '<div class="add-task-row">'
+          + '<input type="text" name="txt" placeholder="מה צריך לעשות" />'
+          + '<input type="text" name="cat" placeholder="נושא" list="cat-datalist" />'
+          + '<input type="date" name="due" aria-label="תאריך (לא חובה)" />'
+          + '<button data-action="addtask">הוסף</button></div><datalist id="cat-datalist">'
+          + order.map(function(c){return '<option value="'+esc(c)+'">';}).join('')+'</datalist>')+'</section>';
+    var cats = order.map(function(cat){
       var list = byCat[cat].filter(function(t){ return !inNow[t.id]; });
-      if(!list.length || cat===propCat) return;
-      html += '<div class="task-cat-group'+(OPEN_CATS[cat]?' open':'')+'" data-cat="'+esc(cat)+'">';
-      html += '<div class="task-cat"><span class="drag-hint" aria-hidden="true">⠿</span><button type="button" class="cat-toggle" data-action="cattoggle" aria-expanded="'+(OPEN_CATS[cat]?'true':'false')+'"><span class="cat-name">'+esc(cat)+'</span><span class="cat-n num">'+list.length+'</span></button></div>';
-      html += '<ul class="tasks task-list">'+list.map(function(t){ return taskRowHTML(t, order, true); }).join('')+'</ul></div>';
-    });
-    html += '</div></div>' + borrowedHTML(state);
+      if(!list.length || cat===propCat) return '';
+      return '<div class="task-cat-group'+(OPEN_CATS[cat]?' open':'')+'" data-cat="'+esc(cat)+'">'
+        + '<div class="task-cat"><span class="drag-hint" aria-hidden="true">⠿</span><button type="button" class="cat-toggle" data-action="cattoggle" aria-expanded="'+(OPEN_CATS[cat]?'true':'false')+'"><span class="cat-name">'+esc(cat)+'</span><span class="cat-n num">'+list.length+'</span></button></div>'
+        + '<ul class="tasks task-list">'+list.map(function(t){ return taskRowHTML(t, order, true); }).join('')+'</ul></div>';
+    }).join('');
+    if(cats) html += '<section class="h-area a-tasks'+editCls('tasks')+'"><div class="h-area-head"><h2>לפי נושא</h2></div><div class="h-box" id="tasks-cat-list">'+cats+'</div>'+editBtn('tasks')+'</section>';
+    html += borrowedHTML(state)+'</div>';
     return html;
   }
 
@@ -831,8 +853,9 @@
   function fbBadge(kind){
     return kind==='ok' ? '<span class="fb-badge ok" aria-label="תקין">✓</span>' : '<span class="fb-badge bad" aria-label="דורש תשומת לב">!</span>';
   }
-  function fbTile(cls, title, body, extra){
-    return '<section class="fb-tile '+(cls||'')+'">'+(title?'<h3 class="fb-title">'+title+(extra||'')+'</h3>':'')+body+'</section>';
+  // A finance area. fold = key: only the title shows until it is tapped.
+  function fbTile(cls, title, body, extra, fold){
+    return '<section class="fb-tile '+(cls||'')+'"'+(fold ? foldAttr(fold) : '')+'>'+(title?'<h3 class="fb-title"><span>'+title+'</span>'+(extra||'')+'</h3><div class="fb-in">'+body+'</div>':body)+'</section>';
   }
 
   /* Line chart of % change since each series' first point. Pure SVG, works offline. */
@@ -1003,7 +1026,7 @@
     }).join('');
     return fbTile('fb-span4', 'הוצאות שנתיות', rows
       + '<div class="fb-now"><div><div class="fb-kpi-sub">בחודש</div><div class="fb-now-n">'+spMoney(r.monthTotal)+'</div></div>'
-      + '<div><div class="fb-kpi-sub">בשנה</div><div class="fb-now-n">'+spMoney(r.yearTotal)+'</div></div></div>');
+      + '<div><div class="fb-kpi-sub">בשנה</div><div class="fb-now-n">'+spMoney(r.yearTotal)+'</div></div></div>', '', 'sp:year');
   }
   function spendingHTML(f){
     var sp = f.spending;
@@ -1014,9 +1037,9 @@
     SP_DATA = sp; SP_BUCKET_NAMES = CT().bucketNames(sp);
     var bud = sp.budget, cur = sp.months[sp.months.length-1];
     var full = sp.months.filter(function(m){ return !m.partial; }).slice(-3);
-    html += fbTile('fb-span4', 'חודש אידיאלי', spIdealHTML(bud));
+    html += fbTile('fb-span4', 'חודש אידיאלי', spIdealHTML(bud), '', 'sp:ideal');
     html += fbTile('fb-span4', esc(cur.label||cur.id)+' · עמידה בתקציב', spCurrentHTML(cur, bud), cur.asOf?'<span class="fb-title-note">נכון ל-'+esc(cur.asOf)+'</span>':'');
-    html += fbTile('fb-span4', 'ממוצע 3 חודשים', spAvgHTML(full, bud));
+    html += fbTile('fb-span4', 'ממוצע 3 חודשים', spAvgHTML(full, bud), '', 'sp:avg');
     var more = (sp.insights||[]).filter(function(x){ return x.status !== 'done'; }).map(function(x){ return [x.title||'', (x.text||'') + (x.saving ? ' (חיסכון ₪'+Math.round(x.saving)+' בחודש)' : '')]; })
       .concat((sp.trends||[]).map(function(t){ return [(t.dir==='up'?'▲':(t.dir==='down'?'▼':'●')), t.text||'']; }))
       .concat(sp.source ? [['מקור', sp.source]] : []);
@@ -1091,7 +1114,7 @@
     html += fbTile('fb-span12 fb-hero', '',
         '<div class="fb-hero-label">סך ההשקעות</div>'
       + '<div class="fb-big">'+fmtK(invV)+'</div>'
-      + fbSplitBar([{label:'טווח ארוך', v:longV, color:FB.cyan},{label:'טווח בינוני', v:medV, color:FB.magenta},{label:'טווח קצר', v:shortV, color:FB.yellow}])
+      + fbSplitBar([{label:'טווח ארוך', v:longV, color:'#DCE6FF'},{label:'טווח בינוני', v:medV, color:'#7F9BE0'},{label:'טווח קצר', v:shortV, color:'#F0D79A'}])
       + '<div class="fb-hero-foot"><span>שווי נקי משוער (כולל נדל״ן, פחות הלוואות)</span>'+fmtK(netWorth)+'</div>');
     // ===== Row 2 (right): medium range = all securities at the bank
     var ilV = (bank.securitiesBreakdown||[]).reduce(function(a,x){ return a+(x.value||0); }, 0);
@@ -1100,7 +1123,7 @@
         '<div class="fb-sec-top"><div class="fb-sec-n"><span class="fb-money" dir="ltr">₪'+Math.round(secV).toLocaleString('en-US')+'</span></div>'
       + '<div class="fb-sec-stats"><div><div class="fb-kpi-sub">מאז קנייה</div>'+amtHTML(g.gain)+pctHTML(g.gainPct)+'</div><div><div class="fb-kpi-sub">היום</div>'+amtHTML(dayIls)+pctHTML(g.dailyPct)+'</div></div></div>'
       + '<div class="fb-sec-split">'+fbSplitBar([{label:'ישראל', v:ilV, color:FB.blue},{label:'חו״ל', v:secV-ilV, color:FB.cyan}])+'</div>'
-      + fbBadge(g.gain>=0?'ok':'bad'));
+      );
     // ===== Row 2 (left): short range (money-market fund, Israeli bonds)
     var st = f.shortTerm || {}, stItems = st.items || [];
     var stV = stItems.reduce(function(a,x){ return a+(x.value||0); }, 0) || shortV;
@@ -1133,7 +1156,7 @@
     html += fbTile('fb-span12', 'אחזקות ני״ע · <span class="fb-money" dir="ltr">₪'+Math.round(secV).toLocaleString('en-US')+'</span>',
         '<div class="fb-table-wrap"><table class="fb-table fb-holdings"><thead><tr><th>נייר</th><th>משקל</th><th>שווי</th><th>מחיר ממוצע</th><th>מאז קנייה</th><th>רווח ₪</th><th>יומי</th></tr></thead><tbody>'+hRows+'</tbody></table></div>'
       + ((sm.pricesMissing||[]).length ? '<div class="fb-rule fb-warn">המחיר לא התעדכן בבדיקה האחרונה: '+esc(sm.pricesMissing.map(function(n){ return String(n).replace(/^(קרן מחקה מדד|ETF מחקה מדד) /,'').replace(/ — .*$/,''); }).join(', '))+'. השווי שלהם לפי המחיר האחרון שנקלט.</div>' : '')
-      + fbDetails([['בדיקת מחירים אחרונה', sm.pricesUpdatedAt ? new Date(sm.pricesUpdatedAt).toLocaleString('he-IL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : ''], ['מחירים בחו״ל נכון ל', ib.pricesAsOf], ['מחירים בישראל נכון ל', bank.pricesAsOf], ['שער דולר', fx ? (fx+' (מ-'+(ib.fxAsOf||'')+')') : ''], ['כמויות סונכרנו ב', ib.allocAsOf || bank.unitsAsOf], ['מוחזק ב', 'חשבון ני״ע — אוצר החייל']]));
+      + fbDetails([['בדיקת מחירים אחרונה', sm.pricesUpdatedAt ? new Date(sm.pricesUpdatedAt).toLocaleString('he-IL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : ''], ['מחירים בחו״ל נכון ל', ib.pricesAsOf], ['מחירים בישראל נכון ל', bank.pricesAsOf], ['שער דולר', fx ? (fx+' (מ-'+(ib.fxAsOf||'')+')') : ''], ['כמויות סונכרנו ב', ib.allocAsOf || bank.unitsAsOf], ['מוחזק ב', 'חשבון ני״ע — אוצר החייל']]), '', 'hold');
 
     html += '</div>'; // fb-grid (total, short, medium)
 
@@ -1150,7 +1173,7 @@
         + fbDetails([['פוליסה', x.o.policy], ['נפתחה', x.o.opened], ['דמי ניהול', x.o.managementFee], ['מסלול', x.o.track || r.track], ['נתוני תשואה', (r.dataAsOf||'') + (r.source?' · '+r.source:'')]])
         + '</div>';
     }).join('');
-    html += fbTile('fb-span12', 'טווח ארוך · קופות וחסכון · '+fmtK(longV), fRows, '<span class="fb-title-note">שנה, משוקלל '+pctHTML(fundsY1, 1)+'</span>');
+    html += fbTile('fb-span12', 'טווח ארוך · קופות וחסכון · '+fmtK(longV), fRows, '<span class="fb-title-note">שנה, משוקלל '+pctHTML(fundsY1, 1)+'</span>', 'long');
 
     // ===== Row 4: real estate, insurance, loan
     if(re){
@@ -1162,7 +1185,7 @@
         + '<div><div class="fb-kpi-sub">אחרי פינוי-בינוי</div><div class="fb-mid fb-dim"><span dir="ltr">'+fmtK(re.estLow||0)+' – '+fmtK(re.estHigh||0)+'</span></div></div></div>'
         + '<div class="fb-re-bar"><i class="m" style="width:'+(mort/scale*100).toFixed(1)+'%"></i><i class="e" style="width:'+(Math.max(0,reMid-mort)/scale*100).toFixed(1)+'%"></i></div>'
         + '<div class="fb-split-legend fb-inline"><div><span><i style="background:#5b5e94"></i>משכנתא</span>'+fmtK(mort)+'</div><div><span><i style="background:'+FB.teal+'"></i>הון עצמי</span>'+fmtK(reEquity)+'</div><div><span><i style="background:'+FB.yellow+'"></i>הושקע עד היום</span>'+fmtK(reSpent)+'</div></div>'
-        + fbDetails([['מפרט', re.spec], ['נרכשה', (re.purchaseDate||'')+' · ₪'+(re.purchasePrice||0).toLocaleString('en-US')], ['משכנתא נכון ל', re.mortgageAsOf], ['שכ״ד / משכנתא לחודש', '₪'+(re.monthlyRent||0).toLocaleString('en-US')+' / ₪'+(re.monthlyMortgage||0).toLocaleString('en-US')], ['תזרים מצטבר', reMonths+' חודשים · ₪'+(reMonths*Math.abs(re.monthlyNet||0)).toLocaleString('en-US')], ['הוצאות חד-פעמיות', '₪'+(reSpent - reMonths*Math.abs(re.monthlyNet||0)).toLocaleString('en-US')], ['הערכת שווי נכון ל', re.currentEstAsOf], ['הערת הסוכן', re.currentEstNote], ['הערכה אחרי פינוי-בינוי', re.estNote]]));
+        + fbDetails([['מפרט', re.spec], ['נרכשה', (re.purchaseDate||'')+' · ₪'+(re.purchasePrice||0).toLocaleString('en-US')], ['משכנתא נכון ל', re.mortgageAsOf], ['שכ״ד / משכנתא לחודש', '₪'+(re.monthlyRent||0).toLocaleString('en-US')+' / ₪'+(re.monthlyMortgage||0).toLocaleString('en-US')], ['תזרים מצטבר', reMonths+' חודשים · ₪'+(reMonths*Math.abs(re.monthlyNet||0)).toLocaleString('en-US')], ['הוצאות חד-פעמיות', '₪'+(reSpent - reMonths*Math.abs(re.monthlyNet||0)).toLocaleString('en-US')], ['הערכת שווי נכון ל', re.currentEstAsOf], ['הערת הסוכן', re.currentEstNote], ['הערכה אחרי פינוי-בינוי', re.estNote]]), '', 're');
     }
     html += spendingHTML(f);
     var ins = f.insurances;
@@ -1183,7 +1206,7 @@
         + '<div class="fb-table-wrap"><table class="fb-table"><thead><tr><th>פוליסה</th><th>משלם</th><th>לחודש</th></tr></thead><tbody>'+polRows+'</tbody></table>'
         + (ins.summary ? '<div class="fb-rule">'+esc(ins.summary)+'</div>' : '')
         + fbDetails(pols.map(function(p){ return [p.title||'', 'פוליסה '+(p.policyNumber||'')+(p.period?' · '+p.period:'')]; }).concat([['מקור', ins.source]]), 'פרטים') + '</div></div>',
-        ins.asOf ? '<span class="fb-title-note">נכון ל-'+esc(ins.asOf)+'</span>' : '');
+        ins.asOf ? '<span class="fb-title-note">נכון ל-'+esc(ins.asOf)+'</span>' : '', 'ins');
     }
     html += '</div>'; // fb-grid
 
@@ -1237,7 +1260,7 @@
     body += pend.length ? '<div class="fb-rule">נערך ידנית, ממתין לכספת'+(me.at?' (מ-'+esc(me.at)+')':'')+':</div><ul class="me-pend">'+pend.join('')+'</ul>'
                         : '<div class="fb-rule">אין עריכות שממתינות לכספת.</div>';
     body += '<div class="fb-rule">עורכים כמות, עלות או יתרה; מחיר, שווי ורווח מחושבים לבד. העריכה גוברת על קובץ התיק עד שהסוכן מעביר אותה לכספת. נייר חדש נכנס דרך קובץ התיק בכספת.</div>';
-    return '<div class="fb-logic"><h2>עריכה ידנית</h2><div class="fb-grid">'+fbTile('fb-span12', 'שינוי כמות, עלות או יתרה', body)+'</div></div>';
+    return '<div class="fb-grid">'+fbTile('fb-span12', 'עריכה ידנית', body, '', 'me')+'</div>';
   }
   function meNum(v){ v = String(v==null?'':v).replace(/[,\s₪$]/g,''); if(v==='') return null; var n = Number(v); return isFinite(n) ? n : null; }
   function meToday(){ return new Date().toLocaleDateString('he-IL', {day:'numeric', month:'numeric', year:'numeric'}); }
@@ -1249,7 +1272,7 @@
     var pl = f.plan, html = '';
     if(!pl) return '';
     html += '<div class="fb-logic"><h2>התוכנית</h2>';
-    if(pl.theme){ html += '<p class="fb-theme">'+esc(pl.theme)+'</p>'; }
+    if(pl.theme){ html += '<div class="fb-grid">'+fbTile('fb-span12', 'הכיוון', '<p class="fb-theme">'+esc(pl.theme)+'</p>', '', 'theme')+'</div>'; }
     // Click-to-edit (like the sports page): a value Shahar changes is kept in finance.planEdits and shown over the
     // file's value until the finance agent copies it into the vault and clears it.
     var pe = f.planEdits || {};
@@ -1291,7 +1314,7 @@
     html += '<div class="fb-grid">';
     html += fbTile('fb-span12', 'פעולות קדימה',
         tRows ? '<div class="fb-table-wrap"><table class="fb-table fb-acts"><thead><tr><th>נייר</th><th>פעולה</th><th>כמות</th><th>מחיר</th><th>סכום</th><th>מקס׳</th><th>יעד</th><th>יציאה<br>/ בדיקה</th><th>מתי</th><th>הערה</th></tr></thead><tbody>'+tRows+'</tbody></table></div>'
-              : '<div class="fb-rule">אין פעולות קדימה.</div>');
+              : '<div class="fb-rule">אין פעולות קדימה.</div>', '', 'acts');
     html += '</div>';
     html += '<div class="fb-grid">';
     var pend = pl.pendingOrders || [];
@@ -1325,11 +1348,11 @@
       }).join('');
       html += fbTile('fb-span7', 'טווח בינוני · מצב מול יעד',
           '<div class="fb-title-note fb-block">'+fmtK(md.monthly)+' בחודש · '+esc(md.period||'')+' · הקו הלבן = היעד</div>' + tRows
-        + '<div class="fb-rule">'+esc(md.rule||'')+'</div>');
+        + '<div class="fb-rule">'+esc(md.rule||'')+'</div>', '', 'pmed');
     }
     else if(pl.medium){
       html += fbTile('fb-span7', 'טווח בינוני · קצב חודשי', '<div class="fb-mid">'+fmtK(pl.medium.monthly||0)+' בחודש</div>'
-        + (pl.medium.slots?'<div class="fb-kpi-sub">עד '+esc(String(pl.medium.slots))+' ניירות בתיק</div>':'') + '<div class="fb-rule">'+esc(pl.medium.rule||'')+'</div>');
+        + (pl.medium.slots?'<div class="fb-kpi-sub">עד '+esc(String(pl.medium.slots))+' ניירות בתיק</div>':'') + '<div class="fb-rule">'+esc(pl.medium.rule||'')+'</div>', '', 'pmed');
     }
     var side = '';
     if(pl.short){
@@ -1349,7 +1372,7 @@
       side += '<div class="fb-mid">'+fmtK(pl.shortChannel.monthly||0)+' בחודש</div><div class="fb-rule">'+esc(pl.shortChannel.target||'')+'</div>';
     }
     side += '<div class="fb-rule"><b>טווח ארוך:</b> '+(pl.longTermRule ? esc(pl.longTermRule) : 'פנסיה, קרן השתלמות וקופות הגמל — 100% במסלולים עוקבי <span dir="ltr" style="white-space:nowrap">S&amp;P 500</span>')+'</div>';
-    html += fbTile('fb-span5', pl.short ? 'טווח קצר · מצב מול יעד' : 'טווח קצר · קצב חודשי', side);
+    html += fbTile('fb-span5', pl.short ? 'טווח קצר · מצב מול יעד' : 'טווח קצר · קצב חודשי', side, '', 'pshort');
     html += '</div>';
     if(pl.asOf){ html += '<div class="fb-asof fb-block">התוכנית עודכנה '+esc(pl.asOf)+'</div>'; }
     html += '</div>';
@@ -1371,7 +1394,7 @@
   }
 
   function debtAddHTML(cls, title, owed, owes, itemPh){
-    return '<details class="'+cls+' debt-new"><summary>'+title+'</summary><div class="add-task-row debt-add-row">'
+    return '<details class="'+cls+' add-fold"><summary>'+title+'</summary><div class="add-task-row debt-add-row">'
           + '<select name="debtdir" aria-label="מי חייב">'+(itemPh==='ספר' ? '<option value="owes">'+owes+'</option><option value="owed">'+owed+'</option>' : '<option value="owed">'+owed+'</option><option value="owes">'+owes+'</option>')+'</select>'
           + '<input type="text" name="debtperson" placeholder="שם" />'
           + '<input type="text" name="debtitem" placeholder="'+itemPh+'" />'
@@ -1412,16 +1435,9 @@
      flagged so Shahar can fill it in by hand. Movies/travel have no note
      field at all. */
   function leisureListHTML(sectionKey, title, addPlaceholder, notePlaceholder, items, emptyMsg, autoFillNote, hasTamarMarker){
-    var html = '<div class="panel leisure-section-group" data-section="'+sectionKey+'">'
-              + '<div class="panel-head">'
-              +   '<div class="panel-head-left"><span class="leisure-sec-drag" aria-hidden="true">⠿</span><h2>'+esc(title)+'</h2></div>'
-              +   '<span class="badge">'+items.length+'</span>'
-              + '</div>';
-    html += '<div class="add-task-panel"><div class="add-task-row">'
-          + '<input type="text" name="txt" placeholder="'+esc(addPlaceholder)+'" />'
-          + (notePlaceholder ? '<input type="text" name="note" placeholder="'+esc(notePlaceholder)+'" />' : '')
-          + '<button data-action="addleisure" data-section="'+sectionKey+'" data-hasnote="'+(notePlaceholder?'1':'0')+'" data-autofill="'+(autoFillNote?'1':'0')+'">+ הוסף</button>'
-          + '</div></div>';
+    var key = 'lz:'+sectionKey;
+    var html = '<div class="panel leisure-section-group'+editCls(key)+'" data-section="'+sectionKey+'"'+foldAttr(key)+'>'
+              + '<div class="panel-head"><span class="leisure-sec-drag" aria-hidden="true">⠿</span><h2>'+esc(title)+'</h2><span class="badge">'+items.length+'</span></div>';
     html += '<div class="panel-body">';
     if(items.length===0){
       html += '<div class="hc-empty" style="padding:14px 20px;">'+esc(emptyMsg)+'</div>';
@@ -1452,7 +1468,12 @@
       });
       html += '</ul>';
     }
-    html += '</div></div>';
+    html += '</div><div class="panel-foot">'
+          + addFold(esc(addPlaceholder.replace('…','')), '<div class="add-task-panel"><div class="add-task-row">'
+          + '<input type="text" name="txt" placeholder="'+esc(addPlaceholder.replace('…',''))+'" />'
+          + (notePlaceholder ? '<input type="text" name="note" placeholder="'+esc(notePlaceholder)+'" />' : '')
+          + '<button data-action="addleisure" data-section="'+sectionKey+'" data-hasnote="'+(notePlaceholder?'1':'0')+'" data-autofill="'+(autoFillNote?'1':'0')+'">הוסף</button></div></div>')
+          + (items.length ? editBtn(key) : '')+'</div></div>';
     return html;
   }
 
@@ -1469,13 +1490,13 @@
   function leisurePageHTML(state){
     var lz = state.leisure || {books:[],movies:[],travel:[],learning:[],cooking:[]};
     var html = backLink();
-    html += '<div class="page-head"><h1>פנאי</h1><div class="sub help">ספרים לקריאה, סרטים שמעניינים, רעיונות לטיולים ונושאים ללמידה · לכל ספר גם שם מחבר/ת — אם לא ידוע, קלוד ישלים אותו אוטומטית · לכל נושא למידה יש מקום להערות חופשיות · לחיצה על שם פריט או על ההערה שמתחתיו עורכת אותם במקום (Enter לשמירה, Esc לביטול) · ✕ מחיקה · גררו את הידית (⠿) בתוך רשימה כדי לשנות סדר פריטים, ואת הידית שליד כותרת הקטגוריה כדי לשנות את סדר הקטגוריות עצמן · הוספה מתוך כל רשימה למטה · בבישול, עיגול סגול מלא (●) ליד מתכון מסמן שגם תמר אוהבת אותו — אפשר ללחוץ עליו כדי לסמן/לבטל</div></div>';
+    html += '<div class="page-head"><h1>פנאי</h1><div class="sub help">לחיצה על רשימה פותחת אותה · לחיצה על פריט או על ההערה שלו עורכת אותם · ״עריכה״ מאפשרת לגרור ולמחוק · כשמוסיפים ספר בלי שם מחבר, השם מושלם לבד · ● ליד מתכון: גם תמר אוהבת אותו</div></div>';
     var sectionDefs = {
-      books: leisureListHTML('books', 'ספרים לקריאה', 'ספר חדש…', 'שם המחבר/ת (אם לא ידוע — השאירו ריק)', lz.books||[], 'אין ספרים ברשימה כרגע — הוסיפו למעלה.', true),
-      movies: leisureListHTML('movies', 'סרטים שמעניינים', 'סרט חדש…', null, lz.movies||[], 'אין סרטים ברשימה כרגע — הוסיפו למעלה.', false),
-      travel: leisureListHTML('travel', 'רעיונות לטיולים', 'רעיון טיול חדש…', null, lz.travel||[], 'אין רעיונות טיול ברשימה כרגע — הוסיפו למעלה.', false),
-      learning: leisureListHTML('learning', 'נושאים ללמידה', 'נושא חדש…', 'הערות (לא חובה)', lz.learning||[], 'אין נושאים ברשימה כרגע — הוסיפו למעלה.', false),
-      cooking: leisureListHTML('cooking', 'בישול', 'מתכון חדש…', 'הערה (לא חובה)', lz.cooking||[], 'אין מתכונים ברשימה כרגע — הוסיפו למעלה.', false, true)
+      books: leisureListHTML('books', 'ספרים לקריאה', 'ספר חדש…', 'שם המחבר/ת (אם לא ידוע — השאירו ריק)', lz.books||[], 'אין ספרים ברשימה כרגע', true),
+      movies: leisureListHTML('movies', 'סרטים שמעניינים', 'סרט חדש…', null, lz.movies||[], 'אין סרטים ברשימה כרגע', false),
+      travel: leisureListHTML('travel', 'רעיונות לטיולים', 'רעיון טיול חדש…', null, lz.travel||[], 'אין רעיונות טיול ברשימה כרגע', false),
+      learning: leisureListHTML('learning', 'נושאים ללמידה', 'נושא חדש…', 'הערות (לא חובה)', lz.learning||[], 'אין נושאים ברשימה כרגע', false),
+      cooking: leisureListHTML('cooking', 'בישול', 'מתכון חדש…', 'הערה (לא חובה)', lz.cooking||[], 'אין מתכונים ברשימה כרגע', false, true)
     };
     html += '<div id="leisure-sections">';
     getLeisureSectionOrder(state).forEach(function(key){ html += sectionDefs[key]; });
@@ -1530,16 +1551,15 @@
   function sportsPageHTML(state){
     var s = state.sports;
     var html = backLink();
-    html += '<div class="page-head"><h1>ספורט ואימונים</h1><div class="sub help">סוגי האימונים שלך · לחיצה על שם סוג אימון עורכת אותו במקום · ✕ ליד שם האימון מוחק את כל סוג האימון (הרשומות שלו ביומן נשארות) · בתחתית הרשימה ניתן להוסיף סוג אימון חדש · לכל תרגיל המשקל האחרון שנרשם וסרטון הדרכה · לחיצה על שם התרגיל או על הסטים/חזרות עורכת אותם במקום · ✕ מחיקת תרגיל · גררו את הידית (⠿) כדי לשנות את סדר התרגילים · בתחתית כל יום ניתן להוסיף תרגיל חדש · למטה: יומן אימונים (מזין את הגרף — ניתן להוסיף/לערוך תאריך/למחוק רשומה אם יש טעות) ומעקב ריצות</div></div>';
+    html += '<div class="page-head"><h1>כושר</h1><div class="sub help">לחיצה על אימון פותחת את התרגילים · לחיצה על משקל, על שם תרגיל או על הסטים עורכת אותם · ״סיימתי היום״ רושם את האימון ביומן ובגרף · ״עריכה״ מאפשרת לגרור ולמחוק</div></div>';
     html += workoutSummaryHTML(state);
-    html += '<div class="panel"><div class="panel-head"><h2>סוגי אימונים</h2><span class="badge">'+s.days.length+'</span></div><div class="panel-body">';
-    if(s.days.length===0){ html += '<div class="hc-empty" style="padding:14px 20px;">אין סוגי אימונים — הוסיפו למטה.</div>'; }
     s.days.forEach(function(d){
-      html += '<div class="day-card"><div class="day-head"><div><div class="day-title-row"><span class="day-dot" style="background:'+dayColor(d.id, s)+';"></span>'
-            + '<h3 class="inline-edit" contenteditable="plaintext-only" dir="rtl" spellcheck="false" data-inline="dayname" data-day="'+d.id+'" data-ph="שם האימון">'+esc(d.name)+'</h3>'
-            + '<button type="button" class="del-ex-btn del-day-btn" data-action="delday" data-day="'+d.id+'" title="מחק את סוג האימון">✕</button></div><span class="last-done">'+(d.lastDone?'בוצע לאחרונה: '+d.lastDone:'טרם נרשם')+'</span></div>';
-      html += '<button class="log-btn" data-action="logday" data-day="'+d.id+'">✓ סיימתי היום את האימון</button></div>';
-      html += '<table class="ex"><tbody id="ex-body-'+d.id+'">';
+      var key = 'day:'+d.id, ed = !!EDITING[key];
+      html += '<div class="panel day-panel'+editCls(key)+'"'+foldAttr(key)+'><div class="panel-head"><span class="day-dot" style="background:'+dayColor(d.id, s)+';"></span><h2>'
+            + (ed ? '<span class="inline-edit" contenteditable="plaintext-only" dir="rtl" spellcheck="false" data-inline="dayname" data-day="'+d.id+'" data-ph="שם האימון">'+esc(d.name)+'</span>' : esc(d.name))+'</h2>'
+            + '<span class="badge num">'+(d.lastDone||'')+'</span></div>'
+            + '<button class="log-btn keep" data-action="logday" data-day="'+d.id+'">✓ סיימתי היום</button>'
+            + '<div class="panel-body"><table class="ex"><tbody id="ex-body-'+d.id+'">';
       d.exercises.forEach(function(ex, exi){
         var key = d.id+'|'+exi;
         html += '<tr data-exi="'+exi+'">';
@@ -1561,20 +1581,17 @@
         html += '<td class="exyt"><a class="yt-link" href="'+ex.yt+'" target="_blank" rel="noopener">▶</a></td>';
         html += '</tr>';
       });
-      html += '</tbody></table>';
-      html += '<div class="add-ex-panel"><div class="add-ex-row">'
-            + '<input type="text" class="add-ex-name-input" placeholder="שם תרגיל חדש…" />'
-            + '<input type="text" class="add-ex-sr-input" placeholder="סטים/חזרות (למשל 4x10)" />'
-            + '<button type="button" data-action="addex" data-day="'+d.id+'">+ הוסף תרגיל</button>'
-            + '</div></div>';
-      html += '</div>';
+      html += '</tbody></table></div><div class="panel-foot">'
+            + addFold('תרגיל חדש', '<div class="add-ex-panel"><div class="add-ex-row">'
+            + '<input type="text" class="add-ex-name-input" placeholder="שם התרגיל" />'
+            + '<input type="text" class="add-ex-sr-input" placeholder="סטים, למשל 4x10" />'
+            + '<button type="button" data-action="addex" data-day="'+d.id+'">הוסף</button></div></div>')
+            + (ed ? '<button type="button" class="soft-btn" data-action="delday" data-day="'+d.id+'">מחיקת האימון</button>' : '')
+            + editBtn(key)+'</div></div>';
     });
-    html += '</div>';
-    html += '<div class="add-ex-panel add-day-panel"><div class="add-ex-row">'
-          + '<input type="text" class="add-ex-name-input add-day-name-input" placeholder="סוג אימון חדש (למשל: אימון בים)…" />'
-          + '<button type="button" data-action="addday">+ הוסף סוג אימון</button>'
-          + '</div></div>';
-    html += '</div>';
+    html += '<div class="panel panel-add">'+addFold('סוג אימון חדש', '<div class="add-ex-panel add-day-panel"><div class="add-ex-row">'
+          + '<input type="text" class="add-ex-name-input add-day-name-input" placeholder="למשל: אימון בים" />'
+          + '<button type="button" data-action="addday">הוסף</button></div></div>')+'</div>';
     html += workoutLogPanelHTML(state);
     html += runsPanelHTML(state);
     return html;
@@ -1711,10 +1728,10 @@
   function workoutSummaryHTML(state){
     var days = buildDailyMarks(state, 14);
     var activeDays = days.filter(function(d){ return d.workouts.length || d.runs.length; }).length;
-    var html = '<div class="panel"><div class="panel-head"><h2>סיכום אימונים — 14 הימים האחרונים</h2><span class="badge">'+activeDays+' ימי פעילות</span></div>';
-    html += '<div class="workout-graph-wrap">';
+    var html = '<div class="panel"><div class="panel-head"><h2>14 הימים האחרונים</h2><span class="badge">'+activeDays+' ימים פעילים</span></div>';
+    html += '<div class="panel-body workout-graph-wrap">';
     if(activeDays === 0){
-      html += '<div class="hc-empty">עדיין לא נרשמו אימונים ב-14 הימים האחרונים — לחץ "סיימתי היום את האימון" בכל יום אימון, או הוסף ריצה למטה.</div>';
+      html += '<div class="hc-empty">עוד אין אימונים בשבועיים האחרונים</div>';
     } else {
       html += workoutGraphSVG(days, {compact:false});
       html += workoutGraphLabelsHTML(days);
@@ -1744,17 +1761,10 @@
       var da = parseHeDate(a.date), db = parseHeDate(b.date);
       return (db?db.getTime():0) - (da?da.getTime():0);
     });
-    var html = '<div class="panel"><div class="panel-head"><h2>יומן אימונים</h2><span class="badge">'+log.length+' רשומות</span></div>';
-    html += '<div class="runs-form"><div class="runs-form-row">'
-          + '<select name="wlday">'
-          + state.sports.days.map(function(d){return '<option value="'+d.id+'">'+esc(d.name)+'</option>';}).join('')
-          + '</select>'
-          + '<input type="date" name="wldate" value="'+todayIsoDate()+'" />'
-          + '<button type="button" data-action="addwl">+ הוסף רשומה</button>'
-          + '</div></div>';
+    var html = '<div class="panel'+editCls('wlog')+'"'+foldAttr('wlog')+'><div class="panel-head"><h2>יומן אימונים</h2><span class="badge">'+log.length+'</span></div>';
     html += '<div class="panel-body">';
     if(log.length === 0){
-      html += '<div class="hc-empty" style="padding:14px 18px;">אין רשומות ביומן האימונים. ניתן להוסיף למעלה, או ללחוץ "סיימתי היום את האימון" בכרטיס יום אימון.</div>';
+      html += '<div class="hc-empty" style="padding:14px 18px;">עוד אין אימונים ביומן</div>';
     } else {
       log.forEach(function(w){
         html += '<div class="run-row">';
@@ -1765,7 +1775,13 @@
         html += '</div>';
       });
     }
-    html += '</div></div>';
+    html += '</div><div class="panel-foot">'+addFold('רישום אימון', '<div class="runs-form"><div class="runs-form-row">'
+          + '<select name="wlday">'
+          + state.sports.days.map(function(d){return '<option value="'+d.id+'">'+esc(d.name)+'</option>';}).join('')
+          + '</select>'
+          + '<input type="date" name="wldate" value="'+todayIsoDate()+'" />'
+          + '<button type="button" data-action="addwl">הוסף</button>'
+          + '</div></div>')+editBtn('wlog')+'</div></div>';
     return html;
   }
 
@@ -1775,16 +1791,10 @@
       return (db?db.getTime():0) - (da?da.getTime():0);
     });
     var maxKm = Math.max.apply(null, runs.map(function(r){return r.km;}).concat([1]));
-    var html = '<div class="panel"><div class="panel-head"><h2>ריצות</h2><span class="badge">'+runs.length+' ריצות</span></div>';
-    html += '<div class="runs-form"><div class="runs-form-row">'
-          + '<input type="date" name="rundate" value="'+todayIsoDate()+'" />'
-          + '<input type="number" step="0.1" min="0" name="runkm" placeholder="ק״מ" />'
-          + '<input type="number" step="1" min="0" name="runmin" placeholder="דקות" />'
-          + '<button type="button" data-action="addrun">+ הוסף ריצה</button>'
-          + '</div></div>';
+    var html = '<div class="panel'+editCls('runs')+'"'+foldAttr('runs')+'><div class="panel-head"><h2>ריצות</h2><span class="badge">'+runs.length+'</span></div>';
     html += '<div class="panel-body">';
     if(runs.length === 0){
-      html += '<div class="hc-empty" style="padding:14px 18px;">עדיין לא נרשמו ריצות. הוסף ריצה למעלה — תאריך, מרחק בק״מ וזמן בדקות.</div>';
+      html += '<div class="hc-empty" style="padding:14px 18px;">עוד אין ריצות</div>';
     } else {
       runs.forEach(function(r){
         var pct = maxKm ? (r.km / maxKm * 100) : 0;
@@ -1795,7 +1805,12 @@
         html += '</div>';
       });
     }
-    html += '</div></div>';
+    html += '</div><div class="panel-foot">'+addFold('ריצה חדשה', '<div class="runs-form"><div class="runs-form-row">'
+          + '<input type="date" name="rundate" value="'+todayIsoDate()+'" />'
+          + '<input type="number" step="0.1" min="0" name="runkm" placeholder="ק״מ" />'
+          + '<input type="number" step="1" min="0" name="runmin" placeholder="דקות" />'
+          + '<button type="button" data-action="addrun">הוסף</button>'
+          + '</div></div>')+editBtn('runs')+'</div></div>';
     return html;
   }
 
@@ -1843,16 +1858,12 @@
     var s = srtData(state), st = srtStats(state, SRT_UI.back), g = st.goals;
     var names = [srtStats(state, 0).period.name, srtStats(state, 1).period.name];
     var html = backLink();
-    html += '<div class="page-head"><h1>גיחות</h1><div class="sub help">למעלה: כמה גיחות יש לך בתקופה מול היעד (גיחות יום+לילה, מתוכן לילה, ומאמן בנפרד). תקופה = חצי שנה: 1.26 היא ינואר–יוני 2026, 2.26 היא יולי–דצמבר 2026 · הכפתורים למעלה עוברים בין התקופה הנוכחית לקודמת, והרשימה מציגה רק את ימי התקופה שנבחרה · נשמרים נתונים של התקופה הנוכחית והקודמת בלבד: ימים ישנים יותר נמחקים אוטומטית ומתי הייתה הגיחה האחרונה והלילה האחרון · הוספת יום אימון: בוחרים תאריך ולוחצים "+ הוסף יום אימון" · בכל יום: לחיצה על התאריך, על שם בציוות או על הכשירויות עורכת במקום (Enter שומר, Esc מבטל) · מ״מ 1 ו-מ״מ 2 אפשר להשאיר ריקים · כפתור הסוג (יום/לילה/מאמן) מחליף סוג בלחיצה · "+ יום", "+ לילה", "+ מאמן" מוסיפים גיחה · ✕ ליד גיחה מוחק אותה, ✕ בראש הכרטיס מוחק את כל היום · ימי זכאות (כרטיס שדה): סופרים תאריכים, וכל תאריך נספר פעם אחת. מאמן, גיחת יום וגיחת לילה מכסים את היום שלהם. גיחת לילה שנוחתת אחרי חצות מכסה גם את היום שאחריו, ושעת הנחיתה נכתבת ליד גיחת הלילה. כל יום כוננות (קצרה או ארוכה, 120) מכסה גם את היום שאחריו, אז כוננות סופ"ש (שישי ושבת, יום לכל אחד) שווה 3 ימים, כרטיס אחד לכל יום, ולמעלה סוג אחד שמחליפים בלחיצה: אימונים, מאמן, כוננות קצרה (בטייסת) או כוננות 120 (בבית). אימונים ומאמן שווים יום אחד (2 בנחיתה אחרי חצות), כוננות שווה 2 ויום כוננות עוקב מוסיף 1. יום כוננות בלי טיסות נפתח ב-"+ יום כוננות"</div></div>';
-    html += '<div class="panel"><div class="panel-head"><h2>'+(SRT_UI.back ? 'תקופה קודמת' : 'תקופה נוכחית')+' · '+esc(st.period.name)+'</h2>'
+    html += '<div class="page-head"><h1>גיחות</h1><div class="sub help">תקופה היא חצי שנה, והכפתורים למעלה עוברים לתקופה הקודמת. ימים ישנים יותר נמחקים לבד · לחיצה על יום פותחת אותו: צוות, גיחות, כשירויות והערה, ולחיצה על כל אחד מהם עורכת אותו · כפתור הסוג (אימונים, מאמן, כוננות קצרה, כוננות 120) וכפתור הגיחה (יום, לילה, מאמן) מתחלפים בלחיצה · ימי זכאות: יום אימון או מאמן הוא יום אחד, ויומיים בנחיתת לילה אחרי חצות. כוננות היא יומיים, ויום כוננות עוקב מוסיף אחד</div></div>';
+    html += '<div class="panel"><div class="panel-head"><h2>'+'תקופה '+esc(st.period.name)+'</h2>'
           + '<div class="srt-switch">'
           + '<button type="button" class="'+(SRT_UI.back===0?'on':'')+'" data-action="srtper" data-back="0">'+esc(names[0])+'</button>'
           + '<button type="button" class="'+(SRT_UI.back===1?'on':'')+'" data-action="srtper" data-back="1">'+esc(names[1])+'</button>'
-          + '</div></div><div class="stat-tiles srt-tiles">'
-      + srtTile('גיחות (יום + לילה)', st.flights, g.flights)
-      + srtTile('מתוכן לילה', st.night, g.night)
-      + srtTile('מאמן', st.sim, g.sim)
-      + srtTile('ימי זכאות', st.credit, g.days, st.standby ? 'מתוכם '+st.standby+' כוננויות' : 'כרטיס שדה')
+          + '</div></div><div class="panel-body h-bars">'+hBar('גיחות', st.flights, g.flights)+hBar('לילה', st.night, g.night)+hBar('מאמן', st.sim, g.sim)+hBar('ימי זכאות', st.credit, g.days)+'</div><div class="stat-tiles">'
       + srtTile('גיחה אחרונה', st.lastFlight ? srtDate(st.lastFlight) : '—', null, srtAgo(st.sinceFlight))
       + srtTile('לילה אחרון', st.lastNight ? srtDate(st.lastNight) : '—', null, srtAgo(st.sinceNight))
       + '</div></div>';
@@ -1862,11 +1873,11 @@
     }).sort(function(a,b){ return String(b.date||'') < String(a.date||'') ? -1 : String(b.date||'') > String(a.date||'') ? 1 : 0; });
     var shares = window.__DASH__.creditShares(s.days, st.period.name);
     html += '<div class="panel"><div class="panel-head"><h2>ימי אימון וכוננות</h2><span class="badge">'+srtDayCount(days)+'</span></div>';
-    html += '<div class="runs-form"><div class="runs-form-row"><input type="date" name="srtdate" value="'+todayIsoDate()+'" />'
-          + '<button type="button" data-action="srtaddday">+ הוסף יום אימון</button>'
-          + '<button type="button" data-action="srtaddday" data-standby="short">+ יום כוננות</button></div></div>';
+    html += addFold('יום חדש', '<div class="runs-form"><div class="runs-form-row"><input type="date" name="srtdate" value="'+todayIsoDate()+'" />'
+          + '<button type="button" data-action="srtaddday">יום אימון</button>'
+          + '<button type="button" data-action="srtaddday" data-standby="short">יום כוננות</button></div></div>');
     html += '<div class="panel-body">';
-    if(!days.length) html += '<div class="hc-empty" style="padding:14px 18px;">אין ימי אימון בתקופה '+esc(st.period.name)+'. בחר תאריך למעלה ולחץ "+ הוסף יום אימון".</div>';
+    if(!days.length) html += '<div class="hc-empty" style="padding:14px 18px;">אין ימים בתקופה '+esc(st.period.name)+'</div>';
     // One parent card per date (Shahar, 15.12.2026): the date, its standby and its credit days on top,
     // and inside it a small box for each crew / group of sorties logged that day.
     var groups = [], byDate = {};
@@ -1875,14 +1886,19 @@
       if(!byDate[key]){ byDate[key] = {date:d.date, list:[]}; groups.push(byDate[key]); }
       byDate[key].list.push(d);
     });
-    groups.forEach(function(g){
+    groups.forEach(function(g, gi){
+      // The last six days are on the page, the rest wait under one line.
+      if(gi === 6 && groups.length > 8) html += '<div class="srt-older"'+foldAttr('srt:older')+'><div class="srt-sum"><span>עוד '+(groups.length-6)+' ימים</span></div>';
       var withFl = g.list.filter(function(d){ return (d.flights||[]).length; });
       var sbEntry = g.list.find(function(d){ return SRT_STANDBY[d.standby]; });
       var carrier = sbEntry || withFl[0] || g.list[0];
       var dtype = srtDayType(carrier, withFl);
       var credit = g.list.reduce(function(a, d){ return a + (shares[d.id]||0); }, 0);
       var per = g.list.find(function(d){ return d.period; });
-      html += '<div class="day-card srt-day">';
+      var cnt = {day:0, night:0, sim:0};
+      withFl.forEach(function(d){ d.flights.forEach(function(f){ cnt[SRT_KIND[f.kind] ? f.kind : 'day']++; }); });
+      var sum = ['day','night','sim'].filter(function(k){ return cnt[k]; }).map(function(k){ return cnt[k]+' '+SRT_KIND[k].l; }).join(' · ');
+      html += '<div class="srt-day"'+foldAttr('srt:'+(g.date||g.list[0].id))+'><div class="srt-sum"><b class="num">'+esc(srtDate(g.date))+'</b><span>'+SRT_DAYTYPE[dtype]+(sum ? '<small>'+sum+'</small>' : '')+'</span></div>';
       html += '<div class="srt-head"><span class="srt-date inline-edit" contenteditable="plaintext-only" dir="ltr" spellcheck="false" data-inline="srtdate" data-srt="'+carrier.id+'" data-group="'+esc(g.date||'')+'" data-ph="תאריך">'+esc(srtDate(g.date))+'</span>'
             + (per ? '<span class="srt-out">נספר בתקופה '+esc(per.period)+'</span>' : '')
             + '<button type="button" class="srt-standby on srt-t-'+dtype+'" data-action="srtstandby" data-srt="'+carrier.id+'" data-type="'+dtype+'" title="סוג היום: אימונים / מאמן / כוננות קצרה (בטייסת) / כוננות 120 (בבית). לחיצה מחליפה">'+SRT_DAYTYPE[dtype]+'</button>'
@@ -1918,6 +1934,7 @@
       if(withFl.length || sbEntry) html += '<div class="srt-add"><button type="button" data-action="srtaddcrew" data-group="'+esc(g.date||'')+'">+ צוות / גיחות נוספות ביום הזה</button></div>';
       html += '</div>';
     });
+    if(groups.length > 8) html += '</div>';
     html += '</div></div>';
     return html;
   }
@@ -1951,6 +1968,7 @@
       SRT_UI.back = iso < srtStats(STATE, 0).period.start ? 1 : 0;
       var nd = {id:'srt_'+Date.now()+'_'+Math.floor(Math.random()*1000), date:iso, copilot:'', captain:'', mm1:'', mm2:'', flights:[]};
       if(this.getAttribute('data-standby')) nd.standby = this.getAttribute('data-standby');
+      OPEN_FOLDS['srt:'+iso] = true; OPEN_FOLDS['srt:older'] = true;
       srtEnsure().days.push(nd);
       scheduleSave();
     }); });
@@ -2031,7 +2049,7 @@
       + pr.dates.map(function(d){ return '<div class="h-task"><span>'+esc(d.name)+(d.note?'<small>'+esc(d.note)+'</small>':'')+'</span><em class="num">'+(d.date ? dmy(d.date) : 'חסר תאריך')+'</em></div>'; }).join('')+'</div></section>';
     html += '<section class="h-area a-tasks p-wide"><div class="h-area-head"><span class="h-area-ic">'+hIcon('tasks',19)+'</span><h2>משימות</h2><span class="h-area-more num">'+pr.tasks.length+'</span></div><div class="h-box">'
       + (pr.tasks.length ? '<ul class="tasks task-list">'+pr.tasks.map(function(t){ return taskRowHTML(t, order, false); }).join('')+'</ul>' : '<div class="h-task"><span>אין משימות פתוחות</span></div>')+'</div>'
-      + (pr.taskCat ? '<details class="debt-new"><summary>+ משימה חדשה</summary><div class="add-task-row"><input type="text" name="txt" placeholder="משימה חדשה…" /><input type="hidden" name="cat" value="'+esc(pr.taskCat)+'" /><input type="date" name="due" aria-label="תאריך (לא חובה)" /><button data-action="addtask">הוסף</button></div></details>' : '')+'</section>';
+      + (pr.taskCat ? '<details class="add-fold"><summary>+ משימה חדשה</summary><div class="add-task-row"><input type="text" name="txt" placeholder="מה צריך לעשות" /><input type="hidden" name="cat" value="'+esc(pr.taskCat)+'" /><input type="date" name="due" aria-label="תאריך (לא חובה)" /><button data-action="addtask">הוסף</button></div></details>' : '')+'</section>';
     if(pr.docs.length) html += '<section class="h-area a-docs p-wide"><div class="h-area-head"><span class="h-area-ic">'+hIcon('doc',19)+'</span><h2>מסמכים</h2></div><div class="h-box doc-list">'+pr.docs.map(function(d){ return docRowHTML(d, iso); }).join('')+'</div></section>';
     return html+'</div>';
   }
@@ -2082,19 +2100,14 @@
     html += '<div class="plt-body"><div class="plt-name">'+esc(p.name)+'</div>';
     html += '<div class="plt-meta"><span class="plt-freq">💧 '+esc(p.freq)+'</span>'+days+'</div>';
     html += '<div class="plt-note">'+esc(p.note)+'</div>';
+    var dates = A.plantDates(log, p.id);
     html += '<div class="plt-btns">'
           + (st.wateredToday ? '<span class="plt-done">✓ הושקה היום</span>'
-                             : '<button type="button" class="plt-water" data-action="pltwater" data-plant="'+p.id+'">💧 השקיתי</button>')
+                             : '<button type="button" class="plt-water" data-action="pltwater" data-plant="'+p.id+'">השקיתי</button>')
+          // The last watering is always shown (Shahar, 27.11.2026), no button to open it.
+          + (st.wateredToday ? '' : '<span class="plt-last">'+(dates.length ? pltAgo(st.since)+', '+pltDate(dates[0]) : 'עוד לא נרשמה השקיה')+'</span>')
+          + (dates.length ? '<button type="button" class="plt-undo" data-action="pltundo" data-plant="'+p.id+'" data-date="'+dates[0]+'">מחק השקיה</button>' : '')
           + '</div>';
-    // The last watering is always shown (Shahar, 27.11.2026), no button to open it.
-    var dates = A.plantDates(log, p.id);
-    html += '<div class="plt-last">';
-    if(!dates.length) html += '🕓 עוד לא נרשמה השקיה';
-    else {
-      html += '🕓 הושקה לאחרונה: <b>'+pltDate(dates[0])+'</b> ('+pltAgo(st.since)+')';
-      html += ' <button type="button" class="plt-undo" data-action="pltundo" data-plant="'+p.id+'" data-date="'+dates[0]+'">מחק</button>';
-    }
-    html += '</div>';
     html += '</div></div>';
     return html;
   }
@@ -2104,20 +2117,19 @@
     var wd = new Date().getDay();
     var plants = A.plantList(state), due = A.dueToday(plants, log, today);
     var html = backLink();
-    html += '<div class="page-head"><h1>צמחים</h1><div class="sub help">לכל צמח מופיעים היום או היומיים המומלצים בשבוע להשקיה (לוח חורף, מעט שמש ישירה). הכלל שגובר על הכול: אצבע באדמה, ואם עדיין לחה מחכים · "💧 השקיתי" רושם השקיה היום · בכל צמח רואים מתי הושקה לאחרונה וכמה ימים עברו (נשמרת רק האחרונה), ו"מחק" מבטל רישום בטעות · למעלה: מה להשקות היום. צמח שהושקה לאחרונה פחות מהמרווח המינימלי שלו לא יופיע שם גם ביום המומלץ · אחרי יום גשם לא משקים את מה שהגשם מגיע אליו (האדניות על המעקה)</div></div>';
-    html += '<div class="panel plt-today"><div class="panel-head"><h2>היום, יום '+A.WEEKDAYS[wd]+'</h2><span class="badge">'+due.length+'</span></div><div class="panel-body plt-today-body">';
+    html += '<div class="page-head"><h1>בית</h1><div class="sub help">הימים ליד כל צמח הם ההמלצה להשקיה בחורף. הכלל שגובר: אצבע באדמה, ואם היא עוד לחה מחכים · ״השקיתי״ רושם השקיה להיום · צמח שהושקה לאחרונה לא יופיע ב״להשקות היום״ · אחרי גשם לא משקים את מה שהגשם הגיע אליו · ״עריכה״ מאפשרת למחוק השקיה שנרשמה בטעות</div></div>';
+    html += '<div class="panel plt-today"><div class="panel-head"><h2>להשקות היום</h2><span class="badge">'+due.length+'</span></div><div class="panel-body plt-today-body">';
     if(!due.length) html += '<div class="hc-empty">אין צמחים להשקות היום 🌿</div>';
     else {
       html += '<div class="plt-today-list">'+due.map(function(p){ return '<span class="plt-chip" style="--plt:'+A.PLANT_GROUPS[p.g].color+'">'+esc(p.name)+'</span>'; }).join('')+'</div>';
-      html += '<button type="button" class="plt-water plt-all" data-action="pltall">💧 השקיתי את כולם</button>';
+      html += '<button type="button" class="plt-water plt-all" data-action="pltall">השקיתי את כולם</button>';
     }
     html += '</div></div>';
-    html += '<div class="plt-legend">'+['s','w','m'].map(function(g){ return '<span style="background:'+A.PLANT_GROUPS[g].color+'">'+A.PLANT_GROUPS[g].label+'</span>'; }).join('')+'</div>';
     if(!plants.length) html += '<div class="panel"><div class="hc-empty" style="padding:14px 18px;">עוד אין צמחים בנתונים. Claude מוסיף ומוריד צמחים דרך קובץ עדכון (dashboard-inbox), בלי שינוי בקוד.</div></div>';
-    [['home','🏠 בתוך הבית'],['balcony','☀️ במרפסת']].forEach(function(sec){
+    [['home','צמחים בתוך הבית'],['balcony','צמחים במרפסת']].forEach(function(sec){
       if(!plants.some(function(p){ return p.where===sec[0]; })) return;
       var list = pltOrder(plants.filter(function(p){ return p.where===sec[0]; }));
-      html += '<div class="panel"><div class="panel-head"><h2>'+sec[1]+'</h2><span class="badge">'+list.length+'</span></div>';
+      html += '<div class="panel'+editCls('plt:'+sec[0])+'"'+foldAttr('plt:'+sec[0])+'><div class="panel-head"><h2>'+sec[1]+'</h2><span class="badge">'+list.length+'</span></div>';
       if(sec[0]==='home'){
         html += '<div class="plt-grid">'; list.forEach(function(p){ html += plantCardHTML(p, log, today, state); }); html += '</div>';
       } else {
@@ -2125,12 +2137,12 @@
         A.PLANT_ROWS.forEach(function(r){
           var rl = list.filter(function(p){ return p.row===r.id; });
           if(!rl.length) return;
-          html += '<div class="plt-row-head" style="--plt:'+r.color+'">💧 '+esc(r.label)+'</div><div class="plt-grid">';
+          html += '<div class="plt-row-head" style="--plt:'+r.color+'">'+esc(r.label)+'</div><div class="plt-grid">';
           rl.forEach(function(p){ html += plantCardHTML(p, log, today, state); });
           html += '</div>';
         });
       }
-      html += '</div>';
+      html += '<div class="panel-foot">'+editBtn('plt:'+sec[0])+'</div></div>';
     });
     return html;
   }
@@ -2274,7 +2286,7 @@
     var title = iso===today ? 'היום' : (iso===dietAddDays(today,-1) ? 'אתמול' : 'יום '+DIET_WEEKDAYS[dietParse(iso).getDay()]);
     var html = '<section class="panel dz-panel">';
     html += '<div class="dz-head"><h2>'+title+' · '+dietShort(iso)+'</h2><span class="dz-sub">'+dietNum(dietSum(items,'kcal'),0)+' קל׳ · '+Math.round(dietSum(items,'protein'))+' ג׳ חלבון</span></div>';
-    html += '<div class="dz-add"><input type="text" id="dz-q" dir="rtl" autocomplete="off" enterkeyhint="done" placeholder="מה אכלת? כל דבר: פסטה עם עוף, שווארמה…" aria-label="מה אכלת" value="'+esc(DIET_UI.draft)+'">'
+    html += '<div class="dz-add"><input type="text" id="dz-q" dir="rtl" autocomplete="off" enterkeyhint="done" placeholder="מה אכלת?" aria-label="מה אכלת" value="'+esc(DIET_UI.draft)+'">'
          +  '<button class="dz-btn" data-dz="check">בדוק</button><button class="dz-btn ghost" data-dz="manual" title="הזנה בלי בדיקה">ידני</button>'
          +  '<label class="dz-btn ghost dz-cam" title="צילום מנה" aria-label="צילום מנה">📷<input type="file" id="dz-photo" accept="image/*" capture="environment"></label></div>';
     if(dd.foods.length){
@@ -2297,7 +2309,7 @@
 
   function dietMenuHTML(dd){
     var cats = CT().mealTimes({mealTimes: dd.mealTimes, meals: dd.meals}); // diet.mealTimes (content.js)
-    var html = '<section class="panel dz-panel"><div class="dz-head"><h2>מה אוכלים</h2><span class="dz-sub">+ מוסיף ליום שנבחר</span></div>';
+    var html = '<section class="panel dz-panel"'+foldAttr('dz:menu')+'><div class="dz-head"><h2>מה אוכלים</h2></div>';
     cats.forEach(function(cat){
       var ms = dd.meals.filter(function(m){ return (m.cat||'צהריים') === cat; });
       if(!ms.length) return;
@@ -2308,14 +2320,14 @@
       });
       html += '</div>';
     });
-    html += '<div class="dz-sub">Meal prep בשבת: 2–3 מנות צהריים לראשון עד חמישי.</div></section>';
+    html += '</section>';
     return html;
   }
 
   function dietWeightHTML(dd){
     var ws = dd.weights, st = dd.stats, thisSun = dietSunday(dietToday());
     var cur = ws.find(function(w){ return w.date === thisSun; });
-    var html = '<section class="panel dz-panel"><div class="dz-head"><h2>משקל שבועי</h2><span class="dz-sub">פעם בשבוע, בראשון בבוקר</span></div>';
+    var html = '<section class="panel dz-panel"><div class="dz-head"><h2>משקל</h2></div>';
     if(ws.length){
       var last = ws[ws.length-1], prev = ws.length>1 ? ws[ws.length-2] : null, ch = prev ? last.kg-prev.kg : null;
       html += dietWeightChart(ws, st.goal, st.pace);
@@ -2363,7 +2375,7 @@
 
   function dietSettingsHTML(dd){
     var c = dietAIConf(), st = dd.stats;
-    var h = '<details class="panel dz-panel dz-settings" id="dz-settings"'+(DIET_UI.settings?' open':'')+'><summary>הגדרות: יעדים, AI, מאכלים וארוחות</summary><div class="dz-set">';
+    var h = '<details class="panel dz-panel dz-settings" id="dz-settings"'+(DIET_UI.settings?' open':'')+'><summary>הגדרות</summary><div class="dz-set">';
     h += '<h3>יעדים</h3><div class="dz-form">'
       +  '<label>קלוריות ליום<input id="dz-tk" type="number" inputmode="numeric" value="'+st.kcal+'"></label>'
       +  '<label>חלבון ליום (ג׳)<input id="dz-tp" type="number" inputmode="numeric" value="'+st.protein+'"></label>'
@@ -2907,16 +2919,17 @@
     var appEl = document.getElementById('app');
     document.documentElement.classList.toggle('fin-dark', fn === financePageHTML);
     setNavOpen(false);
-    appEl.innerHTML = appBarHTML(hash) + fn(STATE);
+    appEl.innerHTML = appBarHTML(hash) + '<main class="page '+(PAGE_TINT[hash]||'')+'" data-page="'+(fn === homeHTML ? 'home' : hash.slice(1))+'">' + fn(STATE) + '</main>';
     // Usage instructions live at the bottom of each page, not under the title.
     var help = appEl.querySelector('.page-head .sub.help');
     if(help){
-      var box = document.createElement('div');
+      var box = document.createElement('details');
       box.className = 'page-help';
-      box.innerHTML = '<div class="page-help-title">איך משתמשים בדף</div>' + help.innerHTML;
+      box.innerHTML = '<summary>איך משתמשים בדף</summary>' + help.innerHTML;
       help.remove();
-      appEl.appendChild(box);
+      appEl.querySelector('.page').appendChild(box);
     }
+    bindFolds(appEl);
     bind();
     bindNav();
     bindCalWatches();
@@ -3116,6 +3129,13 @@
         scheduleSave();
       });
     });
+    document.querySelectorAll('[data-action="taskopen"]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var li = btn.closest('li'), on = li.classList.toggle('open');
+        OPEN_TASKS[li.getAttribute('data-task')] = on;
+        btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+      });
+    });
     document.querySelectorAll('[data-action="cattoggle"]').forEach(function(btn){
       btn.addEventListener('click', function(){
         var g = btn.closest('.task-cat-group'), on = g.classList.toggle('open');
@@ -3137,7 +3157,7 @@
         scheduleSave();
       });
     });
-    document.querySelectorAll('.star-btn[data-action="urgent"]').forEach(function(btn){
+    document.querySelectorAll('[data-action="urgent"]').forEach(function(btn){
       btn.addEventListener('click', function(){
         var id = btn.getAttribute('data-task');
         var idx = STATE.tasks.findIndex(function(x){return x.id===id;});
