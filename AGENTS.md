@@ -39,8 +39,8 @@ If the answer is no, move it into the data first. Example: the plants page (`pla
 5. **Never write to the `dash_*` tables directly**, and never touch `dashboard-ai-keys.json`.
 6. One change per commit, with a message saying what Shahar will see differently.
 7. **Approvals (Shahar, 5.12.2026):** reading and editing files, tests and local commits need no approval.
-   A push that carries only `.md` files goes through on its own; a push with any code needs Shahar's approval.
-   Calls to the sync service, sending and deleting also ask. Rules in `.claude/settings.json`, the push check in
+   Since 23.12.2026 a normal push goes through on its own, with code too, once the tests pass. Only a force push, deleting
+   a branch, or a change to `sync.js`, `serverdrive.js`, `server/store.mjs`, `server/app.mjs` asks. Sending and deleting also ask. Rules in `.claude/settings.json`, the push check in
    `.claude/hooks/push-guard.sh`. Run `git push` as its own command, not chained.
 
 ## Where things are

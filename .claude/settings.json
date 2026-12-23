@@ -29,8 +29,7 @@
         "hooks": [
           {
             "type": "command",
-            "if": "Bash(git push *)",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/push-guard.sh '\\.md$'"
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/push-guard.sh"
           }
         ]
       }

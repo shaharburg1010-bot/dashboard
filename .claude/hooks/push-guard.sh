@@ -1,18 +1,28 @@
 #!/bin/bash
-# Push guard (Shahar, 5.12.2026). Runs before every "git push".
-# Only docs in the push -> allow without asking.
-# Anything else (code, settings, force, other branch, chained command) -> ALWAYS ask Shahar,
-# even in auto mode. Argument 1: regex of the paths that count as docs in this project.
-docs_pattern="${1:-^(docs/.*|CLAUDE\.md)$}"
+# Push guard. Runs before every Bash command that holds a "git push", also as "git -C <folder> push".
+# Shahar, 23.12.2026: fixes go up without asking him. He is asked only about what can lose something:
+# a force push or deleting a branch, and (in the dashboard) a change to the files that keep his data in sync.
+# A push chained to other commands gets no decision here: the usual auto mode check looks at all of it.
 ask(){ echo "{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"permissionDecision\":\"ask\",\"permissionDecisionReason\":\"$1\"}}"; exit 0; }
-allow(){ echo '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"Push carries only docs files"}}'; exit 0; }
+allow(){ echo '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"Plain push (Shahar, 23.12.2026)"}}'; exit 0; }
+dash=/home/shahar/code/dashboard-dev
+risky='^(sync\.js|serverdrive\.js|server/store\.mjs|server/app\.mjs)$'
 cmd=$(jq -r '.tool_input.command // empty')
-echo "$cmd" | grep -q 'git push' || exit 0
-echo "$cmd" | grep -qE '^git push( |$)' || ask "Push inside a longer command: Shahar approves"
-echo "$cmd" | grep -qE '&&|\|\||;|\||--force|-f( |$)|--delete|\+|prices' && ask "Unusual push: Shahar approves"
-cd "${CLAUDE_PROJECT_DIR:-.}" || ask "Cannot check the push"
-upstream=$(git rev-parse --abbrev-ref '@{u}' 2>/dev/null) || ask "Cannot check the push"
-files=$(git diff --name-only "$upstream"..HEAD)
-[ -z "$files" ] && allow
-echo "$files" | grep -qvE "$docs_pattern" && ask "Push includes code: Shahar approves"
-allow
+# Join continued lines and drop "2>&1", so that each push is one piece up to ; & or |
+flat=$(printf '%s' "$cmd" | sed -e ':a' -e '/\\$/{N;s/\\\n/ /;ba' -e '}' -e 's/[0-9]*>&[0-9]//g')
+pushes=$(printf '%s\n' "$flat" | grep -oE 'git( -C [^ ;&|]+)? push[^;&|]*')
+[ -n "$pushes" ] || exit 0
+printf '%s\n' "$pushes" | grep -qE -- "push.*[[:space:]\"'](--force|--delete|--mirror|--prune|-[a-zA-Z]*[fd][a-zA-Z]*([[:space:]\"']|\$)|\+|:[^[:space:]])" \
+  && ask "Force push or branch delete: Shahar approves"
+# Which folder is pushed: the one after -C, or the project folder
+dir=$(printf '%s\n' "$pushes" | head -1 | sed -nE 's/^git -C ([^ ]+) push.*/\1/p')
+[ -n "$dir" ] || dir="${CLAUDE_PROJECT_DIR:-.}"
+if [ "$(realpath -m "$dir")" = "$dash" ] || printf '%s' "$flat" | grep -q 'dashboard-dev'; then
+  files=$(git -C "$dash" diff --name-only '@{u}..HEAD' 2>/dev/null) || ask "Cannot check the push"
+  printf '%s\n' "$files" | grep -qE "$risky" && ask "The push changes how the dashboard data is saved: Shahar approves"
+  printf '%s\n' "$pushes" | grep -q 'prices' && ask "The prices branch belongs to a GitHub Action"
+  # One plain push, optionally with its output cut by tail or head
+  plain='^git( -C [^ ;&|]+)? push( [A-Za-z0-9_./:=@-]+)*( 2>&1)?( \| (tail|head)( -n)?( -?[0-9]+)?)?$'
+  [[ "$cmd" =~ $plain ]] && allow
+fi
+exit 0
