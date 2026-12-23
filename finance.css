@@ -259,3 +259,13 @@ summary.fb-hr { cursor: pointer; } .fb-hr::-webkit-details-marker { display: non
 .fb-hd .fb-ed { padding: 0 4px; margin: 0; text-align: center; } .fb-hd .fb-pct, .fb-hd .fb-money { font-weight: 500; } .fb-hd .hit .fb-ed { color: var(--fb-down); }
 .fb-no { color: var(--text-muted); }
 @media (max-width: 360px) { .fb-hr, .fb-hd { font-size: 14px; } .fb-hr { gap: 2px; } .fb-hold-head, .fb-hd small { font-size: 12px; } }
+
+/* On a computer: two columns, money and ranges (right), spending and insurance (left) (Shahar, 24.12.2026) */
+@media (min-width: 1000px) {
+  .page[data-page=finance] { max-width: 1240px; }
+  .fb-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+  .fb-cols .fb-grid > * { grid-column: 1 / -1; }
+  .fb-cols .fb-ins-grid { grid-template-columns: minmax(0, 1fr); }
+  .fb-cols .fb-bud { grid-template-columns: 1fr 120px 64px; } .fb-cols .fb-bud .fb-bar { grid-column: 1 / -1; grid-row: 2; }
+  .fb-cols .fb-cat { grid-template-columns: 92px 1fr 54px 40px; }
+}

@@ -1049,7 +1049,9 @@
     html += '<div class="fb">';
     html += '<div class="fb-head"><h1>פיננסים</h1></div>';
     // Always open and without prose: what there is, and what comes next (Shahar, 23.12.2026).
-    html += '<div class="fb-grid">';
+    // On a computer two columns: the money and its ranges on the right, spending and insurance on the left (24.12.2026).
+    // On a phone one column, in the same order.
+    html += '<div class="fb-cols"><div class="fb-grid">';
 
     // ===== Row 1: total (full width)
     html += fbTile('fb-span12 fb-hero', '',
@@ -1116,7 +1118,7 @@
         + '<div class="fb-re-bar"><i class="m" style="width:'+(mort/scale*100).toFixed(1)+'%"></i><i class="e" style="width:'+(Math.max(0,reMid-mort)/scale*100).toFixed(1)+'%"></i></div>'
         + '<div class="fb-split-legend fb-inline"><div><span><i style="background:#5b5e94"></i>משכנתא</span>'+fmtK(mort)+'</div><div><span><i style="background:'+FB.teal+'"></i>הון עצמי</span>'+fmtK(reEquity)+'</div><div><span><i style="background:'+FB.yellow+'"></i>הושקע עד היום</span>'+fmtK(reSpent)+'</div></div>');
     }
-    html += spendingHTML(f);
+    html += '</div><div class="fb-grid">' + spendingHTML(f);
     var ins = f.insurances;
     if(ins){
       var PAY = { salary:{l:'מהשכר', c:FB.cyan}, card:{l:'באשראי', c:FB.yellow}, parents:{l:'ההורים', c:FB.teal}, unknown:{l:'לא ידוע', c:'#8b8fc7'} };
@@ -1135,7 +1137,7 @@
         + '<div class="fb-table-wrap"><table class="fb-table"><thead><tr><th>פוליסה</th><th>משלם</th><th>לחודש</th></tr></thead><tbody>'+polRows+'</tbody></table>' + '</div></div>',
         ins.asOf ? '<span class="fb-title-note">נכון ל-'+esc(ins.asOf)+'</span>' : '');
     }
-    html += '</div>'; // fb-grid
+    html += '</div></div>'; // fb-grid, fb-cols
 
     html += '</div>'; // .fb
     return html;
