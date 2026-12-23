@@ -28,7 +28,7 @@
     var val=0, cost=0;
     (items||[]).forEach(function(x){
       var v = x[valKey]||0; val += v;
-      cost += (x.gainPct!=null) ? v/(1+x.gainPct/100) : v;
+      cost += v - (CT().gainIls(v, x.costIls, x.gainPct) || 0);
     });
     var day = window.__DASH__.dayMove((items||[]).map(function(x){ return {v:x[valKey]||0, changePct:x.changePct}; }));
     return {value:val, cost:cost, gain:val-cost, gainPct: cost? (val/cost-1)*100 : null, dailyIls: day.ils, dailyPct: day.pct};
@@ -53,8 +53,6 @@
   function CT(){ return window.__DASH__.content; }
   function mediumTotal(f){ return securitiesIls(f); }
   function longTotal(f){ return CT().longTotal(f); }
-  // Gain in shekels of one holding, from its value today and its gain in percent since purchase.
-  function gainIlsOf(value, gainPct){ return gainPct==null ? null : value - value/(1+gainPct/100); }
   // Exact shekel amount with sign, shown small above a percent (like the bank's summary)
   function amtHTML(n){
     if(n == null || isNaN(n)) return '<div class="fb-sec-amt flat">—</div>';
@@ -1053,14 +1051,14 @@
 
     // securities (Israel + abroad) as one list
     var hold = (bank.securitiesBreakdown||[]).map(function(x){
-      return {name:x.label, short:x.short, tk:null, v:x.value||0, gain:x.gainPct, day:dayChg(x), where:'ישראל',
+      return {name:x.label, short:x.short, tk:null, v:x.value||0, costIls:x.costIls, gain:x.gainPct, day:dayChg(x), where:'ישראל',
               cur:'', price:x.price, avg:avgCostOf(null, x.price, x.gainPct)};
     }).concat((ib.holdings||[]).map(function(h){
-      return {name:h.name, tk:h.ticker, v:h.valueIls||0, gain:h.gainPct, day:dayChg(h), where:'חו״ל',
+      return {name:h.name, tk:h.ticker, v:h.valueIls||0, costIls:h.costIls, gain:h.gainPct, day:dayChg(h), where:'חו״ל',
               cur:'$', price:h.price, avg:avgCostOf(h.costBasis, h.price, h.gainPct)};
     }));
     var secV = hold.reduce(function(a,h){ return a+h.v; }, 0);
-    var g = gainAgg(hold.map(function(h){ return {v:h.v, gainPct:h.gain, changePct:h.day}; }), 'v');
+    var g = gainAgg(hold.map(function(h){ return {v:h.v, costIls:h.costIls, gainPct:h.gain, changePct:h.day}; }), 'v');
 
     // real estate
     var reMid = 0, reEquity = 0, reMonths = 0, reSpent = 0;
@@ -1100,12 +1098,12 @@
     // ===== Row 2 (left): short range (money-market fund, Israeli bonds)
     var st = f.shortTerm || {}, stItems = st.items || [];
     var stV = stItems.reduce(function(a,x){ return a+(x.value||0); }, 0) || shortV;
-    var stG = gainAgg(stItems.map(function(x){ return {v:x.value||0, gainPct:x.gainPct, changePct:dayChg(x)}; }), 'v');
+    var stG = gainAgg(stItems.map(function(x){ return {v:x.value||0, costIls:x.costIls, gainPct:x.gainPct, changePct:dayChg(x)}; }), 'v');
     var stDayIls = stG.dailyIls;
     var stHasGain = stItems.some(function(x){ return x.gainPct!=null; });
     var rowHTML = holdRowFn(f, ib);
     var stRows = stItems.slice().sort(function(a,b){ return (b.value||0)-(a.value||0); }).map(function(x){
-      return rowHTML({name:x.label||'', v:x.value||0, gain:x.gainPct, day:dayChg(x), cur:'', price:x.price, avg:avgCostOf(null, x.price, x.gainPct)}, stV);
+      return rowHTML({name:x.label||'', v:x.value||0, costIls:x.costIls, gain:x.gainPct, day:dayChg(x), cur:'', price:x.price, avg:avgCostOf(null, x.price, x.gainPct)}, stV);
     }).join('');
     html += fbTile('fb-span12', 'טווח קצר · כספית ואג״ח',
         '<div class="fb-sec-top"><div class="fb-sec-n"><span class="fb-money" dir="ltr">₪'+Math.round(shortV).toLocaleString('en-US')+'</span></div>'
@@ -1250,7 +1248,7 @@
   // Gain since purchase and today, always side by side
   function twoStats(gain, gainPct, day, dayPct){
     var box = function(label, n, p){ return '<div><span>'+label+'</span>'+pctHTML(p)+amtHTML(n)+'</div>'; };
-    return '<div class="fb-two">'+box('סך הכול', gain, gainPct)+box('היום', day, dayPct)+'</div>';
+    return '<div class="fb-two">'+box('סך הכול ב-₪', gain, gainPct)+box('היום', day, dayPct)+'</div>';
   }
   /* The portfolio: one line per paper with five numbers (today, total, price, money in it, share of the portfolio).
      A tap opens five equal cells: what it was bought at, the gain in money, and the sell, review and exit prices.
@@ -1266,6 +1264,7 @@
       var x = h.tk ? stocks.find(function(y){ return y.ticker===h.tk; }) : null, k = 'i:'+h.tk+':';
       var lv = x ? {target:P.val(k+'sellTarget', x.sellTarget), review:P.val(k+'review', x.review), exit:P.val(k+'exit', x.exit)} : {};
       var mark = CT().priceMark(h.price, lv);
+      var gain = h.v!=null ? CT().gainIls(h.v, h.costIls, h.gain) : null;   // in shekels, by the bank's cost; the percent in the row follows the price
       var cell = function(label, v, hit){ return '<div'+(hit ? ' class="hit"' : '')+'><small>'+label+'</small>'+v+'</div>'; };
       var level = function(n){ return x ? P.ed(k+n, x[n], 'ltr') : none; };
       var nm = h.tk || h.short || h.name.replace(/^(קרן מחקה מדד|ETF מחקה מדד) /,'').replace(/ — .*$/,''), id = h.tk || h.name;
@@ -1273,7 +1272,7 @@
         + pctHTML(h.day!=null && Math.abs(h.day)<0.05 ? 0 : h.day,1) + pctHTML(h.gain,1) + num(h.price) + (h.v!=null ? fmtK(h.v) : none)
         + (total && h.v!=null ? '<span dir="ltr">'+(h.v/total*100).toFixed(0)+'%</span>' : none)+'</summary>'
         + '<div class="fb-hd">'
-        + cell('קנייה', num(h.avg)) + cell('רווח', h.gain!=null && h.v!=null ? signedK(gainIlsOf(h.v, h.gain)) : none)
+        + cell(h.cur==='$' ? 'קנייה ב-$' : 'קנייה', num(h.avg)) + cell('רווח ב-₪', gain!=null ? signedK(gain) : none)
         + cell('מכירה', level('sellTarget'), mark==='target') + cell('בדיקה', level('review'), mark==='review' || mark==='exit') + cell('יציאה', level('exit'), mark==='exit')
         + '</div></details>';
     };

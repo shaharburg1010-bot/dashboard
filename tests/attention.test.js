@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { attentionItems, dueLabel, inDays, isIsoDate, isMoneyDebt, policyEnd, priceMark, propertyInfo, tasksNow } from '../content.js';
+import { attentionItems, dueLabel, gainIls, inDays, isIsoDate, isMoneyDebt, policyEnd, priceMark, propertyInfo, tasksNow } from '../content.js';
 import { applyChanges } from '../inbox.js';
 import { diff, docFromState, toState } from '../model.js';
 import { sectionOfOp } from '../sections.js';
@@ -81,4 +81,10 @@ test('a stock is marked only when its price reached a planned level', () => {
   assert.deepEqual([200, 150, 99, 300, null].map((p) => priceMark(p, l)), [null, 'review', 'exit', 'target', null]);
   assert.equal(priceMark(90, { target: '-', review: '-', exit: '' }), null);
   assert.equal(priceMark(90, undefined), null);
+});
+
+test('gainIls: by the shekel cost, so a weaker dollar can turn a price gain into a loss', () => {
+  assert.equal(gainIls(900, 1000, 10), -100);
+  assert.equal(Math.round(gainIls(1100, null, 10)), 100);
+  assert.equal(gainIls(1100, null, null), null);
 });

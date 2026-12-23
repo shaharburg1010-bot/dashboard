@@ -74,6 +74,15 @@ export function priceMark(price, levels) {
   return target != null && p >= target ? 'target' : null;
 }
 
+// Gain in shekels of one holding: its value now less what it cost in shekels as the bank records it (costIls).
+// Abroad this includes the dollar rate, so it may be a loss next to a positive percent, which follows the paper's own price.
+// Without a shekel cost it is worked back from the percent.
+export function gainIls(value, costIls, gainPct) {
+  const v = Number(value) || 0;
+  if (costIls != null && Number(costIls) > 0) return v - Number(costIls);
+  return gainPct == null ? null : v - v / (1 + gainPct / 100);
+}
+
 // The next renewal on or after `today` (a Date) for 'MM-DD' or 'YYYY-MM-DD' (the year is ignored: it renews yearly).
 function nextRenewal(renews, today) {
   const m = /^(?:\d{4}-)?(\d{1,2})-(\d{1,2})$/.exec(String(renews || '').trim());
