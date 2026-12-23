@@ -63,6 +63,8 @@ Always pass user text through `esc()` when building HTML.
 Every page looks like the home page. A subject is one coloured area (`.panel` / `.fb-tile` / `.h-area`, colour from `PAGE_TINT`)
 with a white box inside. What is long or rarely needed is folded (`foldAttr(key)`), adding is a closed "+ ..." line (`addFold`),
 and drag handles and ✕ marks appear only after "עריכה" (`editBtn`). No stars, no "how to use" texts anywhere, no explanations under headings, no loud red.
+The finance page is the exception to folding (Shahar, 23.12.2026): everything there is always open, each range appears once,
+and there is no prose or principles, only what there is and the planned actions (`financePlanHTML`).
 
 ## Changing a screen: the steps
 1. `cd ~/dashboard && git pull`

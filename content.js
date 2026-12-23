@@ -63,6 +63,17 @@ export function bucketNames(spending) {
   return out;
 }
 
+// Where a stock's price stands against its plan: 'exit' or 'review' when it fell to that level, 'target' when it rose to it.
+// Levels may be typed text ("109.3") or '-' for none.
+export function priceMark(price, levels) {
+  const n = (v) => { const x = parseFloat(String(v ?? '').replace(/[,$]/g, '')); return x > 0 ? x : null; };
+  const p = n(price), l = levels || {}, target = n(l.target), review = n(l.review), exit = n(l.exit);
+  if (p == null) return null;
+  if (exit != null && p <= exit) return 'exit';
+  if (review != null && p <= review) return 'review';
+  return target != null && p >= target ? 'target' : null;
+}
+
 // The next renewal on or after `today` (a Date) for 'MM-DD' or 'YYYY-MM-DD' (the year is ignored: it renews yearly).
 function nextRenewal(renews, today) {
   const m = /^(?:\d{4}-)?(\d{1,2})-(\d{1,2})$/.exec(String(renews || '').trim());

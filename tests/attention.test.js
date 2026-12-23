@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { attentionItems, dueLabel, inDays, isIsoDate, isMoneyDebt, policyEnd, propertyInfo, tasksNow } from '../content.js';
+import { attentionItems, dueLabel, inDays, isIsoDate, isMoneyDebt, policyEnd, priceMark, propertyInfo, tasksNow } from '../content.js';
 import { applyChanges } from '../inbox.js';
 import { diff, docFromState, toState } from '../model.js';
 import { sectionOfOp } from '../sections.js';
@@ -74,4 +74,11 @@ test('a document of the apartment points to the apartment page, any other to the
 test('a sum is a money debt, a borrowed thing is not', () => {
   for (const item of ['500 ₪', '≈4,330 ₪', '10,000 ₪', '200$', '$200', '350']) assert.equal(isMoneyDebt({ item }), true, item);
   for (const item of ['ספר', 'ספר "1984"', 'מקדחה', '2 ספרים', '', undefined]) assert.equal(isMoneyDebt({ item }), false, String(item));
+});
+
+test('a stock is marked only when its price reached a planned level', () => {
+  const l = { target: 300, review: 150, exit: '100' };
+  assert.deepEqual([200, 150, 99, 300, null].map((p) => priceMark(p, l)), [null, 'review', 'exit', 'target', null]);
+  assert.equal(priceMark(90, { target: '-', review: '-', exit: '' }), null);
+  assert.equal(priceMark(90, undefined), null);
 });

@@ -853,9 +853,9 @@
   function fbBadge(kind){
     return kind==='ok' ? '<span class="fb-badge ok" aria-label="תקין">✓</span>' : '<span class="fb-badge bad" aria-label="דורש תשומת לב">!</span>';
   }
-  // A finance area. fold = key: only the title shows until it is tapped.
-  function fbTile(cls, title, body, extra, fold){
-    return '<section class="fb-tile '+(cls||'')+'"'+(fold ? foldAttr(fold) : '')+'>'+(title?'<h3 class="fb-title"><span>'+title+'</span>'+(extra||'')+'</h3><div class="fb-in">'+body+'</div>':body)+'</section>';
+  // A finance area. Always open.
+  function fbTile(cls, title, body, extra){
+    return '<section class="fb-tile '+(cls||'')+'">'+(title?'<h3 class="fb-title"><span>'+title+'</span>'+(extra||'')+'</h3><div class="fb-in">'+body+'</div>':body)+'</section>';
   }
 
   /* Line chart of % change since each series' first point. Pure SVG, works offline. */
@@ -927,14 +927,6 @@
     }).join('')+'</div>';
   }
 
-  function fbDetails(rows, label){
-    rows = rows.filter(function(r){ return r && r[1] != null && r[1] !== ''; });
-    if(!rows.length) return '';
-    return '<details class="fb-more"><summary>'+(label||'פרטים')+'</summary>'+rows.map(function(r){
-      return '<div class="fb-more-row"><span>'+esc(r[0])+'</span><span>'+esc(r[1])+'</span></div>';
-    }).join('')+'</details>';
-  }
-
   /* ---------- SPENDING (monthly analysis of bank + card statements, written by Claude) ----------
      finance.spending = { asOf, source,
        months:   [{ id:'2026-09', label:'ספט׳', total, byCat:{ 'סופר': 1800, ... } }]   (oldest → newest)
@@ -977,8 +969,7 @@
     var left = rows.reduce(function(a,r){ return a + r[1]; }, 0), goal = bud.invest || 0;
     return rows.map(function(r, i){ return '<div class="fb-ideal-row'+(i===0?' in':'')+'"><span>'+esc(r[0])+'</span>'+spMoney(r[1])+'</div>'; }).join('')
       + '<div class="fb-ideal-foot"><span>נשאר להשקעה</span><b>'+spMoney(left)+'</b></div>'
-      + '<div class="fb-ideal-goal">יעד '+spMoney(goal)+' · '+(left >= goal ? '<span class="fb-pct up">עומד ביעד</span>' : 'חסר <span class="fb-pct down" dir="ltr">₪'+Math.round(goal-left).toLocaleString('en-US')+'</span>')+'</div>'
-      + (bud.incomeNote ? '<div class="fb-rule">'+esc(bud.incomeNote)+'</div>' : '');
+      + '<div class="fb-ideal-goal">יעד '+spMoney(goal)+' · '+(left >= goal ? '<span class="fb-pct up">עומד ביעד</span>' : 'חסר <span class="fb-pct down" dir="ltr">₪'+Math.round(goal-left).toLocaleString('en-US')+'</span>')+'</div>';
   }
   function spDaysLeft(m){
     var p = String(m.id||'').split('-'), now = new Date();
@@ -996,8 +987,7 @@
       + '<div class="fb-now"><div><div class="fb-kpi-sub">הוצאתי</div><div class="fb-now-n">'+spMoney(spent)+'</div></div>'
       + '<div><div class="fb-kpi-sub">אפשר עוד לבזבז</div><div class="fb-now-n '+(left<0?'down':'up')+'">'+spMoney(left)+'</div></div></div>'
       + ((days && left > 0) ? '<div class="fb-kpi-sub">'+days+' ימים עד סוף החודש · כ-'+spMoney(left/days*7)+' בשבוע</div>' : '')
-      + (b.other ? '<div class="fb-kpi-sub">לא נספר (עבור אחרים): '+spMoney(b.other)+'</div>' : '')
-      + (cur.note ? '<div class="fb-rule">'+esc(cur.note)+'</div>' : '');
+      + (b.other ? '<div class="fb-kpi-sub">לא נספר (עבור אחרים): '+spMoney(b.other)+'</div>' : '');
   }
   // Tile 3 — average of the last 3 full months, per bucket, against the budget.
   function spAvgHTML(full, bud){
@@ -1024,9 +1014,9 @@
         + '<div class="fb-bar fb-bar2"><i style="width:'+w.toFixed(1)+'%;background:'+FB.cyan+'"></i></div>'
         + '<div class="fb-bud2-left"><span'+(soon?' class="fb-yr-soon"':'')+'>'+when+'</span> · '+spMoney(x.amount)+' בשנה'+(x.note?' · '+esc(x.note):'')+'</div></div>';
     }).join('');
-    return fbTile('fb-span4', 'הוצאות שנתיות', rows
+    return fbTile('fb-span6', 'הוצאות שנתיות', rows
       + '<div class="fb-now"><div><div class="fb-kpi-sub">בחודש</div><div class="fb-now-n">'+spMoney(r.monthTotal)+'</div></div>'
-      + '<div><div class="fb-kpi-sub">בשנה</div><div class="fb-now-n">'+spMoney(r.yearTotal)+'</div></div></div>', '', 'sp:year');
+      + '<div><div class="fb-kpi-sub">בשנה</div><div class="fb-now-n">'+spMoney(r.yearTotal)+'</div></div></div>');
   }
   function spendingHTML(f){
     var sp = f.spending;
@@ -1037,14 +1027,10 @@
     SP_DATA = sp; SP_BUCKET_NAMES = CT().bucketNames(sp);
     var bud = sp.budget, cur = sp.months[sp.months.length-1];
     var full = sp.months.filter(function(m){ return !m.partial; }).slice(-3);
-    html += fbTile('fb-span4', 'חודש אידיאלי', spIdealHTML(bud), '', 'sp:ideal');
-    html += fbTile('fb-span4', esc(cur.label||cur.id)+' · עמידה בתקציב', spCurrentHTML(cur, bud), cur.asOf?'<span class="fb-title-note">נכון ל-'+esc(cur.asOf)+'</span>':'');
-    html += fbTile('fb-span4', 'ממוצע 3 חודשים', spAvgHTML(full, bud), '', 'sp:avg');
-    var more = (sp.insights||[]).filter(function(x){ return x.status !== 'done'; }).map(function(x){ return [x.title||'', (x.text||'') + (x.saving ? ' (חיסכון ₪'+Math.round(x.saving)+' בחודש)' : '')]; })
-      .concat((sp.trends||[]).map(function(t){ return [(t.dir==='up'?'▲':(t.dir==='down'?'▼':'●')), t.text||'']; }))
-      .concat(sp.source ? [['מקור', sp.source]] : []);
+    html += fbTile('fb-span6', 'חודש אידיאלי', spIdealHTML(bud));
+    html += fbTile('fb-span6', esc(cur.label||cur.id)+' · עמידה בתקציב', spCurrentHTML(cur, bud), cur.asOf?'<span class="fb-title-note">נכון ל-'+esc(cur.asOf)+'</span>':'');
+    html += fbTile('fb-span6', 'ממוצע 3 חודשים', spAvgHTML(full, bud));
     html += spYearlyHTML(sp);
-    if(more.length) html += '<div class="fb-span12">' + fbDetails(more, 'המלצות ומגמות') + '</div>';
     return html;
   }
 
@@ -1104,26 +1090,17 @@
 
     var html = backLink();
     html += '<div class="fb">';
-    html += '<div class="fb-head"><h1>פיננסים</h1><span class="fb-asof">נכון ל-'+esc(state.asOf||'')+'</span></div>';
-    // Standing principle (Shahar, 06.11.2026): monthly money is never invested on autopilot.
-    html += '<div class="fb-principle" role="note"><b>עיקרון: לא משקיעים אוטומטית</b>'
-      + '<span>בכל חודש, כשהכסף נכנס: קודם בודקים במדדים מה נמצא נמוך, ורק אז מחליטים לאן להכניס את הכסף. תוכנית הקנייה למטה היא כיוון, לא הוראה אוטומטית.</span></div>';
+    html += '<div class="fb-head"><h1>פיננסים</h1></div>';
+    // Always open and without prose: what there is, and what comes next (Shahar, 23.12.2026).
     html += '<div class="fb-grid">';
 
     // ===== Row 1: total (full width)
     html += fbTile('fb-span12 fb-hero', '',
         '<div class="fb-hero-label">סך ההשקעות</div>'
       + '<div class="fb-big">'+fmtK(invV)+'</div>'
-      + fbSplitBar([{label:'טווח ארוך', v:longV, color:'#DCE6FF'},{label:'טווח בינוני', v:medV, color:'#7F9BE0'},{label:'טווח קצר', v:shortV, color:'#F0D79A'}])
       + '<div class="fb-hero-foot"><span>שווי נקי משוער (כולל נדל״ן, פחות הלוואות)</span>'+fmtK(netWorth)+'</div>');
-    // ===== Row 2 (right): medium range = all securities at the bank
     var ilV = (bank.securitiesBreakdown||[]).reduce(function(a,x){ return a+(x.value||0); }, 0);
     var dayIls = g.dailyIls;
-    html += fbTile('fb-span6', 'טווח בינוני · ני״ע באוצר החייל',
-        '<div class="fb-sec-top"><div class="fb-sec-n"><span class="fb-money" dir="ltr">₪'+Math.round(secV).toLocaleString('en-US')+'</span></div>'
-      + '<div class="fb-sec-stats"><div><div class="fb-kpi-sub">מאז קנייה</div>'+amtHTML(g.gain)+pctHTML(g.gainPct)+'</div><div><div class="fb-kpi-sub">היום</div>'+amtHTML(dayIls)+pctHTML(g.dailyPct)+'</div></div></div>'
-      + '<div class="fb-sec-split">'+fbSplitBar([{label:'ישראל', v:ilV, color:FB.blue},{label:'חו״ל', v:secV-ilV, color:FB.cyan}])+'</div>'
-      );
     // ===== Row 2 (left): short range (money-market fund, Israeli bonds)
     var st = f.shortTerm || {}, stItems = st.items || [];
     var stV = stItems.reduce(function(a,x){ return a+(x.value||0); }, 0) || shortV;
@@ -1135,17 +1112,17 @@
       var w = stV ? (x.value||0)/stV*100 : 0;
       var sh = {cur:'', price:x.price, avg:avgCostOf(null, x.price, x.gainPct)};
       return '<tr><td class="fb-h-name"><b>'+esc(x.label||'')+'</b><span>'+(x.units!=null?Number(x.units).toLocaleString('en-US')+' יח׳':'ישראל')+'</span></td>'
-        + '<td class="fb-h-pct"><span dir="ltr">'+w.toFixed(0)+'%</span></td>'
+        + '<td class="fb-h-pct fb-h-w"><span dir="ltr">'+w.toFixed(0)+'%</span></td>'
         + '<td class="fb-h-v">'+fmtK(x.value||0)+'</td><td class="fb-h-avg">'+avgCostHTML(sh)+'</td><td class="fb-h-p">'+pctHTML(x.gainPct,1)+'</td><td class="fb-h-p">'+signedK(gainIlsOf(x.value||0, x.gainPct))+'</td><td class="fb-h-p fb-dim">'+pctHTML(dayChg(x))+'</td></tr>';
     }).join('');
-    html += fbTile('fb-span6 fb-short-first', 'טווח קצר · כספית ואג״ח ישראלי',
+    html += fbTile('fb-span12', 'טווח קצר · כספית ואג״ח',
         '<div class="fb-sec-top"><div class="fb-sec-n"><span class="fb-money" dir="ltr">₪'+Math.round(shortV).toLocaleString('en-US')+'</span></div>'
       + (stItems.length ? '<div class="fb-sec-stats"><div><div class="fb-kpi-sub">מאז קנייה</div>'+amtHTML(stHasGain ? stG.gain : null)+pctHTML(stHasGain ? stG.gainPct : null)+'</div><div><div class="fb-kpi-sub">היום</div>'+amtHTML(stDayIls)+pctHTML(stG.dailyPct)+'</div></div>' : '')
       + '</div>'
-      + (stRows ? '<div class="fb-table-wrap"><table class="fb-table"><thead><tr><th>נייר</th><th>משקל</th><th>שווי</th><th>מחיר ממוצע</th><th>מאז קנייה</th><th>רווח ₪</th><th>יומי</th></tr></thead><tbody>'+stRows+'</tbody></table></div>'
+      + (stRows ? '<div class="fb-table-wrap"><table class="fb-table fb-holdings"><thead><tr><th>נייר</th><th>משקל</th><th>שווי</th><th>מחיר ממוצע</th><th>מאז קנייה</th><th>רווח ₪</th><th>יומי</th></tr></thead><tbody>'+stRows+'</tbody></table></div>'
                 : '<div class="fb-kpi-sub">אין פירוט ניירות</div>'),
         st.asOf ? '<span class="fb-title-note">נכון ל-'+esc(st.asOf)+'</span>' : '');
-    // ===== Row 3: holdings + funds
+    // ===== Medium range = all securities at the bank, with every holding
     var hRows = hold.slice().sort(function(a,b){ return b.v-a.v; }).map(function(h){
       var w = secV ? h.v/secV*100 : 0;
       var color = h.tk ? (FB_TICKER[h.tk]||FB.blue) : FB.blue;
@@ -1153,27 +1130,28 @@
         + '<td class="fb-h-w"><div class="fb-bar"><i style="width:'+w.toFixed(1)+'%;background:'+color+'"></i></div><span dir="ltr">'+w.toFixed(0)+'%</span></td>'
         + '<td class="fb-h-v">'+fmtK(h.v)+'</td><td class="fb-h-avg">'+avgCostHTML(h)+'</td><td class="fb-h-p">'+pctHTML(h.gain,1)+'</td><td class="fb-h-p">'+signedK(gainIlsOf(h.v, h.gain))+'</td><td class="fb-h-p fb-dim">'+pctHTML(h.day)+'</td></tr>';
     }).join('');
-    html += fbTile('fb-span12', 'אחזקות ני״ע · <span class="fb-money" dir="ltr">₪'+Math.round(secV).toLocaleString('en-US')+'</span>',
-        '<div class="fb-table-wrap"><table class="fb-table fb-holdings"><thead><tr><th>נייר</th><th>משקל</th><th>שווי</th><th>מחיר ממוצע</th><th>מאז קנייה</th><th>רווח ₪</th><th>יומי</th></tr></thead><tbody>'+hRows+'</tbody></table></div>'
-      + ((sm.pricesMissing||[]).length ? '<div class="fb-rule fb-warn">המחיר לא התעדכן בבדיקה האחרונה: '+esc(sm.pricesMissing.map(function(n){ return String(n).replace(/^(קרן מחקה מדד|ETF מחקה מדד) /,'').replace(/ — .*$/,''); }).join(', '))+'. השווי שלהם לפי המחיר האחרון שנקלט.</div>' : '')
-      + fbDetails([['בדיקת מחירים אחרונה', sm.pricesUpdatedAt ? new Date(sm.pricesUpdatedAt).toLocaleString('he-IL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : ''], ['מחירים בחו״ל נכון ל', ib.pricesAsOf], ['מחירים בישראל נכון ל', bank.pricesAsOf], ['שער דולר', fx ? (fx+' (מ-'+(ib.fxAsOf||'')+')') : ''], ['כמויות סונכרנו ב', ib.allocAsOf || bank.unitsAsOf], ['מוחזק ב', 'חשבון ני״ע — אוצר החייל']]), '', 'hold');
+    var checkedAt = sm.pricesUpdatedAt ? new Date(sm.pricesUpdatedAt).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}) : '';
+    html += fbTile('fb-span12', 'טווח בינוני · ניירות ערך',
+        '<div class="fb-sec-top"><div class="fb-sec-n"><span class="fb-money" dir="ltr">₪'+Math.round(secV).toLocaleString('en-US')+'</span></div>'
+      + '<div class="fb-sec-stats"><div><div class="fb-kpi-sub">מאז קנייה</div>'+amtHTML(g.gain)+pctHTML(g.gainPct)+'</div><div><div class="fb-kpi-sub">היום</div>'+amtHTML(dayIls)+pctHTML(g.dailyPct)+'</div></div></div>'
+      + '<div class="fb-kpi-sub">בישראל '+fmtK(ilV)+' · בחו״ל '+fmtK(secV-ilV)+'</div>'
+      + '<div class="fb-table-wrap"><table class="fb-table fb-holdings"><thead><tr><th>נייר</th><th>משקל</th><th>שווי</th><th>מחיר ממוצע</th><th>מאז קנייה</th><th>רווח ₪</th><th>יומי</th></tr></thead><tbody>'+hRows+'</tbody></table></div>'
+      + ((sm.pricesMissing||[]).length ? '<div class="fb-rule fb-warn">המחיר לא התעדכן בבדיקה האחרונה: '+esc(sm.pricesMissing.map(function(n){ return String(n).replace(/^(קרן מחקה מדד|ETF מחקה מדד) /,'').replace(/ — .*$/,''); }).join(', '))+'. השווי שלהם לפי המחיר האחרון שנקלט.</div>' : ''),
+      checkedAt ? '<span class="fb-title-note">נכון ל-'+esc(checkedAt.split(',')[0])+'</span>' : '');
 
-    html += '</div>'; // fb-grid (total, short, medium)
-
-    html += financePlanHTML(f, bank, ib);
-
-    html += '<div class="fb-grid">';
     // ===== Long range: the funds in finance.longFunds
     var fMax = funds.reduce(function(a,x){ return Math.max(a, x.o.value||0); }, 0) || 1;
     var fRows = funds.map(function(x){
       var r = x.ret || {};
       return '<div class="fb-fund"><div class="fb-fund-top"><span><i style="background:'+x.color+'"></i>'+esc(x.name)+'</span>'+fmtK(x.o.value||0)+'</div>'
         + '<div class="fb-bar"><i style="width:'+((x.o.value||0)/fMax*100).toFixed(1)+'%;background:'+x.color+'"></i></div>'
-        + '<div class="fb-fund-meta"><span>שנה '+pctHTML(r.y1,1)+'</span><span>3 שנים '+pctHTML(r.y3,1)+'</span><span class="fb-term">'+x.term+'</span></div>'
-        + fbDetails([['פוליסה', x.o.policy], ['נפתחה', x.o.opened], ['דמי ניהול', x.o.managementFee], ['מסלול', x.o.track || r.track], ['נתוני תשואה', (r.dataAsOf||'') + (r.source?' · '+r.source:'')]])
+        + '<div class="fb-fund-meta"><span>שנה '+pctHTML(r.y1,1)+'</span><span>3 שנים '+pctHTML(r.y3,1)+'</span></div>'
         + '</div>';
     }).join('');
-    html += fbTile('fb-span12', 'טווח ארוך · קופות וחסכון · '+fmtK(longV), fRows, '<span class="fb-title-note">שנה, משוקלל '+pctHTML(fundsY1, 1)+'</span>', 'long');
+    html += fbTile('fb-span12', 'טווח ארוך · קופות וחסכון',
+        '<div class="fb-sec-top"><div class="fb-sec-n"><span class="fb-money" dir="ltr">₪'+Math.round(longV).toLocaleString('en-US')+'</span></div>'
+      + '<div class="fb-sec-stats"><div><div class="fb-kpi-sub">בשנה האחרונה</div>'+pctHTML(fundsY1, 1)+'</div></div></div>' + fRows);
+    html += financePlanHTML(f, ib);
 
     // ===== Row 4: real estate, insurance, loan
     if(re){
@@ -1184,8 +1162,7 @@
         + '<div><div class="fb-kpi-sub">שווי היום</div><div class="fb-mid fb-dim"><span dir="ltr">'+fmtK(lo)+' – '+fmtK(hi)+'</span></div></div>'
         + '<div><div class="fb-kpi-sub">אחרי פינוי-בינוי</div><div class="fb-mid fb-dim"><span dir="ltr">'+fmtK(re.estLow||0)+' – '+fmtK(re.estHigh||0)+'</span></div></div></div>'
         + '<div class="fb-re-bar"><i class="m" style="width:'+(mort/scale*100).toFixed(1)+'%"></i><i class="e" style="width:'+(Math.max(0,reMid-mort)/scale*100).toFixed(1)+'%"></i></div>'
-        + '<div class="fb-split-legend fb-inline"><div><span><i style="background:#5b5e94"></i>משכנתא</span>'+fmtK(mort)+'</div><div><span><i style="background:'+FB.teal+'"></i>הון עצמי</span>'+fmtK(reEquity)+'</div><div><span><i style="background:'+FB.yellow+'"></i>הושקע עד היום</span>'+fmtK(reSpent)+'</div></div>'
-        + fbDetails([['מפרט', re.spec], ['נרכשה', (re.purchaseDate||'')+' · ₪'+(re.purchasePrice||0).toLocaleString('en-US')], ['משכנתא נכון ל', re.mortgageAsOf], ['שכ״ד / משכנתא לחודש', '₪'+(re.monthlyRent||0).toLocaleString('en-US')+' / ₪'+(re.monthlyMortgage||0).toLocaleString('en-US')], ['תזרים מצטבר', reMonths+' חודשים · ₪'+(reMonths*Math.abs(re.monthlyNet||0)).toLocaleString('en-US')], ['הוצאות חד-פעמיות', '₪'+(reSpent - reMonths*Math.abs(re.monthlyNet||0)).toLocaleString('en-US')], ['הערכת שווי נכון ל', re.currentEstAsOf], ['הערת הסוכן', re.currentEstNote], ['הערכה אחרי פינוי-בינוי', re.estNote]]), '', 're');
+        + '<div class="fb-split-legend fb-inline"><div><span><i style="background:#5b5e94"></i>משכנתא</span>'+fmtK(mort)+'</div><div><span><i style="background:'+FB.teal+'"></i>הון עצמי</span>'+fmtK(reEquity)+'</div><div><span><i style="background:'+FB.yellow+'"></i>הושקע עד היום</span>'+fmtK(reSpent)+'</div></div>');
     }
     html += spendingHTML(f);
     var ins = f.insurances;
@@ -1203,10 +1180,8 @@
       html += fbTile('fb-span12', 'ביטוחים',
           '<div class="fb-ins-grid"><div>'+fbDonut(segs, spMoney(insTot - (byPay.parents||0)), 'עליך בחודש')
         + '<div class="fb-split-legend">'+segs.map(function(s){ return '<div><span><i style="background:'+s.color+'"></i>'+esc(s.label)+'</span>'+spMoney(s.v)+'</div>'; }).join('')+'</div></div>'
-        + '<div class="fb-table-wrap"><table class="fb-table"><thead><tr><th>פוליסה</th><th>משלם</th><th>לחודש</th></tr></thead><tbody>'+polRows+'</tbody></table>'
-        + (ins.summary ? '<div class="fb-rule">'+esc(ins.summary)+'</div>' : '')
-        + fbDetails(pols.map(function(p){ return [p.title||'', 'פוליסה '+(p.policyNumber||'')+(p.period?' · '+p.period:'')]; }).concat([['מקור', ins.source]]), 'פרטים') + '</div></div>',
-        ins.asOf ? '<span class="fb-title-note">נכון ל-'+esc(ins.asOf)+'</span>' : '', 'ins');
+        + '<div class="fb-table-wrap"><table class="fb-table"><thead><tr><th>פוליסה</th><th>משלם</th><th>לחודש</th></tr></thead><tbody>'+polRows+'</tbody></table>' + '</div></div>',
+        ins.asOf ? '<span class="fb-title-note">נכון ל-'+esc(ins.asOf)+'</span>' : '');
     }
     html += '</div>'; // fb-grid
 
@@ -1260,123 +1235,61 @@
     body += pend.length ? '<div class="fb-rule">נערך ידנית, ממתין לכספת'+(me.at?' (מ-'+esc(me.at)+')':'')+':</div><ul class="me-pend">'+pend.join('')+'</ul>'
                         : '<div class="fb-rule">אין עריכות שממתינות לכספת.</div>';
     body += '<div class="fb-rule">עורכים כמות, עלות או יתרה; מחיר, שווי ורווח מחושבים לבד. העריכה גוברת על קובץ התיק עד שהסוכן מעביר אותה לכספת. נייר חדש נכנס דרך קובץ התיק בכספת.</div>';
-    return '<div class="fb-grid">'+fbTile('fb-span12', 'עריכה ידנית', body, '', 'me')+'</div>';
+    return '<div class="fb-grid">'+fbTile('fb-span12', 'עריכה ידנית', body)+'</div>';
   }
   function meNum(v){ v = String(v==null?'':v).replace(/[,\s₪$]/g,''); if(v==='') return null; var n = Number(v); return isFinite(n) ? n : null; }
   function meToday(){ return new Date().toLocaleDateString('he-IL', {day:'numeric', month:'numeric', year:'numeric'}); }
   function meStore(){ if(!STATE.finance) STATE.finance = {}; if(!STATE.finance.manualEdits) STATE.finance.manualEdits = {}; STATE.finance.manualEdits.at = meToday(); return STATE.finance.manualEdits; }
   function meApply(){ if(window.__DASH__.applyManual) STATE = window.__DASH__.applyManual(STATE); scheduleSave(); }
 
-  /* The plan: what to buy, where to get in, where to get out. Sits between the medium and the long range. */
-  function financePlanHTML(f, bank, ib){
-    var pl = f.plan, html = '';
+  /* What comes next: open actions, the monthly amounts, and the price levels of each stock. Numbers only.
+     A value Shahar changes in place is kept in finance.planEdits and shown over the file's value until the
+     finance agent copies it into the vault and clears it. */
+  function financePlanHTML(f, ib){
+    var pl = f.plan;
     if(!pl) return '';
-    html += '<div class="fb-logic"><h2>התוכנית</h2>';
-    if(pl.theme){ html += '<div class="fb-grid">'+fbTile('fb-span12', 'הכיוון', '<p class="fb-theme">'+esc(pl.theme)+'</p>', '', 'theme')+'</div>'; }
-    // Click-to-edit (like the sports page): a value Shahar changes is kept in finance.planEdits and shown over the
-    // file's value until the finance agent copies it into the vault and clears it.
-    var pe = f.planEdits || {};
+    var pe = f.planEdits || {}, has = function(k){ return Object.prototype.hasOwnProperty.call(pe, k); };
+    var none = function(v){ return v==null || v==='' || v==='-'; };
     var ed = function(key, v, dir){
-      var val = Object.prototype.hasOwnProperty.call(pe, key) ? pe[key] : v;
-      var empty = val==null || val==='';
-      return '<span class="inline-edit fb-ed'+(Object.prototype.hasOwnProperty.call(pe, key)?' fb-edited':'')+'" contenteditable="plaintext-only" dir="'+(dir||'rtl')+'" spellcheck="false" data-inline="planedit" data-pk="'+esc(key)+'" data-ph="—">'+(empty?'':esc(String(val)))+'</span>';
+      var val = has(key) ? pe[key] : v;
+      return '<span class="inline-edit fb-ed'+(has(key)?' fb-edited':'')+'" contenteditable="plaintext-only" dir="'+(dir||'rtl')+'" spellcheck="false" data-inline="planedit" data-pk="'+esc(key)+'" data-ph="—">'+(none(val)?'':esc(String(val)))+'</span>';
     };
-    // One table of forward actions: the plan's actions (any paper) and then the stocks' second halves.
-    // A field that doesn't apply shows '-'. Every value is editable in place.
-    var D = '-';
-    var FB_ACT_COLS = {units:'כמות', secondShares:'כמות', limit:'מחיר', secondLimit:'מחיר', amount:'סכום', maxPrice:'מקס׳', sellTarget:'יעד', exitReview:'יציאה / בדיקה', until:'מתי', status:'הערה'};
-    var cell = function(key, v, dir){ return ed(key, (v==null||v==='') ? D : v, dir); };
-    var rows = (pl.actions || []).map(function(x, i){
-      var k = 'a:'+(x.id || x.item || i)+':', sell = /מכיר|sell/i.test(String(x.side||''));
-      return { name: x.item||x.ticker||'', sub: x.group||'', side: x.side||'', sell: sell, k: k,
-        f: [['units',x.units,'ltr'],['limit',x.limit],['amount',x.amount,'ltr'],['maxPrice',x.maxPrice,'ltr'],['sellTarget',x.sellTarget,'ltr'],['exitReview',x.exitReview,'ltr'],['until',x.until],['status',x.status]] };
-    });
-    ((pl.investments && pl.investments.items) || []).forEach(function(x){
-      if(!x || !x.ticker) return;
-      var has2 = x.secondLimit!=null && x.secondLimit!=='' && x.secondLimit!=='-' && x.secondShares!==0;
-      var k = 'i:'+x.ticker+':';
-      var er = (x.exit!=null || x.review!=null) ? (x.exit!=null?x.exit:D)+'/'+(x.review!=null?x.review:D) : '';
-      rows.push({ name: x.ticker, sub: [x.tier, x.nextReport ? 'דוח '+x.nextReport : ''].filter(Boolean).join(' · '),
-        side: 'קנייה · חצי 2', sell: false, k: k,
-        f: [['secondShares', has2 ? x.secondShares : '', 'ltr'],['secondLimit', has2 ? x.secondLimit : '', 'ltr'],['amount', x.amount, 'ltr'],
-            ['maxPrice', x.maxPrice, 'ltr'],['sellTarget', x.sellTarget, 'ltr'],['exitReview', er, 'ltr'],['until', x.when],['status', x.status]] });
-    });
-    var tRows = rows.map(function(r){
-      return '<tr><td class="fb-h-name"><b>'+esc(r.name)+'</b>'+(r.sub?'<span>'+esc(r.sub)+'</span>':'')+'</td>'
-        + '<td class="fb-h-v" style="color:'+(r.sell?'var(--fb-down)':'var(--fb-up)')+'">'+esc(r.side)+'</td>'
-        + r.f.map(function(c){
-            // data-l = the column name, shown above the value when the phone lays a row out as a card;
-            // fb-na = nothing to show for this row (hidden on the phone, '-' on a wide screen)
-            var na = (c[1]==null || c[1]==='') && !Object.prototype.hasOwnProperty.call(pe, r.k+c[0]);
-            return '<td class="'+(c[0]==='status'?'fb-plan-st':'fb-h-v')+(na?' fb-na':'')+'" data-l="'+(FB_ACT_COLS[c[0]]||'')+'">'+cell(r.k+c[0], c[1], c[2])+'</td>'; }).join('')
-        + '</tr>';
+    // an open action: what, and only the fields that have a value
+    var act = function(name, side, key, fields){
+      return '<div class="fb-next"><div class="fb-next-t"><b>'+esc(name)+'</b><span class="'+(/מכיר|sell/i.test(side)?'down':'up')+'">'+esc(side)+'</span></div><div class="fb-next-f">'
+        + fields.filter(function(x){ return !none(x[2]) || has(key+x[0]); }).map(function(x){ return '<span><small>'+x[1]+'</small>'+ed(key+x[0], x[2], x[3])+'</span>'; }).join('')+'</div></div>';
+    };
+    var stocks = ((pl.investments && pl.investments.items) || []).filter(function(x){ return x && x.ticker; });
+    var acts = (pl.actions || []).map(function(x, i){
+      return act(x.item||x.ticker||'', x.side||'', 'a:'+(x.id || x.item || i)+':', [['units','כמות',x.units,'ltr'],['limit','מחיר',x.limit],['amount','סכום',x.amount,'ltr'],['maxPrice','מקסימום',x.maxPrice,'ltr'],['sellTarget','יעד',x.sellTarget,'ltr'],['exitReview','יציאה / בדיקה',x.exitReview,'ltr'],['until','מתי',x.until]]);
+    }).concat(stocks.filter(function(x){ return !none(x.secondLimit) && x.secondShares!==0; }).map(function(x){
+      return act(x.ticker, 'קנייה, חצי שני', 'i:'+x.ticker+':', [['secondShares','כמות',x.secondShares,'ltr'],['secondLimit','מחיר',x.secondLimit,'ltr'],['amount','סכום',x.amount,'ltr'],['maxPrice','מקסימום',x.maxPrice,'ltr'],['until','מתי',x.when]]);
+    })).concat((pl.pendingOrders || []).map(function(x){
+      return '<div class="fb-next"><div class="fb-next-t"><b>'+esc(x.item||'')+'</b><span>'+esc(x.side||'')+', מחכה לברוקר</span></div><div class="fb-next-f">'
+        + (x.units!=null ? '<span><small>כמות</small>'+esc(String(x.units))+'</span>' : '')+(x.valueIls!=null ? '<span><small>שווי</small>'+fmtK(Number(x.valueIls)||0)+'</span>' : '')+'</div></div>';
+    }));
+    var month = [];
+    if(pl.medium && pl.medium.monthly) month.push(['לניירות ערך', pl.medium.monthly]);
+    var sh = pl.short || pl.shortChannel;
+    if(sh && sh.monthly) month.push(['לטווח הקצר', sh.monthly]);
+
+    var watch = f.watchPrices || {}, MARK = {exit:'הגיע ליציאה', review:'הגיע לבדיקה', target:'הגיע ליעד'};
+    var priceOf = function(tk){
+      var h = (ib.holdings||[]).find(function(y){ return y.ticker===tk; });
+      return h && h.price!=null ? h.price : (watch[tk] ? watch[tk].price : null);
+    };
+    var rows = stocks.map(function(x){
+      var k = 'i:'+x.ticker+':', now = priceOf(x.ticker), v = function(n){ return has(k+n) ? pe[k+n] : x[n]; };
+      var mark = CT().priceMark(now, {target:v('sellTarget'), review:v('review'), exit:v('exit')});
+      return '<tr><td class="fb-lv-n"><b>'+esc(x.ticker)+'</b>'+(mark ? '<em class="'+mark+'">'+MARK[mark]+'</em>' : '')+(x.nextReport ? '<small>דוח '+esc(x.nextReport)+'</small>' : '')+'</td>'
+        + '<td class="fb-lv-now" dir="ltr">'+(now==null ? '—' : Number(now).toLocaleString('en-US',{maximumFractionDigits: now<100 ? 1 : 0}))+'</td>'
+        + ['sellTarget','review','exit'].map(function(n){ return '<td dir="ltr">'+ed(k+n, x[n], 'ltr')+'</td>'; }).join('')+'</tr>';
     }).join('');
-    html += '<div class="fb-grid">';
-    html += fbTile('fb-span12', 'פעולות קדימה',
-        tRows ? '<div class="fb-table-wrap"><table class="fb-table fb-acts"><thead><tr><th>נייר</th><th>פעולה</th><th>כמות</th><th>מחיר</th><th>סכום</th><th>מקס׳</th><th>יעד</th><th>יציאה<br>/ בדיקה</th><th>מתי</th><th>הערה</th></tr></thead><tbody>'+tRows+'</tbody></table></div>'
-              : '<div class="fb-rule">אין פעולות קדימה.</div>', '', 'acts');
-    html += '</div>';
-    html += '<div class="fb-grid">';
-    var pend = pl.pendingOrders || [];
-    if(pend.length){
-      var pRows = pend.map(function(x){
-        return '<tr><td class="fb-h-name"><b style="font-family:Heebo,sans-serif">'+esc(x.item||'')+'</b>'+(x.status?'<span>'+esc(x.status)+'</span>':'')+'</td>'
-          + '<td class="fb-h-v">'+esc(x.side||'')+'</td><td class="fb-h-v" dir="ltr">'+(x.units!=null?esc(String(x.units)):'—')+'</td>'
-          + '<td class="fb-h-v">'+(x.valueIls!=null?fmtK(Number(x.valueIls)||0):'—')+'</td></tr>';
-      }).join('');
-      html += fbTile('fb-span12', 'ממתין לאישור מהברוקר',
-          '<div class="fb-table-wrap"><table class="fb-table"><thead><tr><th>נייר</th><th>פעולה</th><th>כמות</th><th>שווי</th></tr></thead><tbody>'+pRows+'</tbody></table></div>'
-        + '<div class="fb-rule">פעולה נכנסת לאחזקות רק אחרי אישור ביצוע.</div>');
-    }
-    if(pl.medium && (pl.medium.targets||[]).length){
-      var md = pl.medium;
-      var curVal = function(key){
-        var p = key.split(':');
-        if(p[0]==='bank'){ var x = (bank.securitiesBreakdown||[])[parseInt(p[1],10)]; return x?x.value:0; }
-        if(p[0]==='ibkr'){ var h = (ib.holdings||[]).find(function(y){return y.ticker===p[1];}); return h?(h.valueIls||0):0; }
-        return 0;
-      };
-      var base = securitiesIls(f) || 1, tMax = 0;
-      (md.targets||[]).forEach(function(t){ tMax = Math.max(tMax, t.target, curVal(t.key)/base*100); });
-      tMax = Math.ceil((tMax+2)/5)*5;
-      var tRows = (md.targets||[]).map(function(t){
-        var cur = curVal(t.key)/base*100;
-        var color = FB_TICKER[t.key.split(':')[1]] || FB.blue;
-        return '<div class="fb-target"><span class="fb-target-l">'+esc(t.label)+(t.buy?'':' <em>ללא קניות</em>')+'</span>'
-          + '<div class="fb-target-track"><i style="width:'+(cur/tMax*100).toFixed(1)+'%;background:'+color+'"></i><b style="right:'+(t.target/tMax*100).toFixed(1)+'%"></b></div>'
-          + '<span class="fb-target-n" dir="ltr">'+cur.toFixed(0)+'% → '+t.target+'%</span></div>';
-      }).join('');
-      html += fbTile('fb-span7', 'טווח בינוני · מצב מול יעד',
-          '<div class="fb-title-note fb-block">'+fmtK(md.monthly)+' בחודש · '+esc(md.period||'')+' · הקו הלבן = היעד</div>' + tRows
-        + '<div class="fb-rule">'+esc(md.rule||'')+'</div>', '', 'pmed');
-    }
-    else if(pl.medium){
-      html += fbTile('fb-span7', 'טווח בינוני · קצב חודשי', '<div class="fb-mid">'+fmtK(pl.medium.monthly||0)+' בחודש</div>'
-        + (pl.medium.slots?'<div class="fb-kpi-sub">עד '+esc(String(pl.medium.slots))+' ניירות בתיק</div>':'') + '<div class="fb-rule">'+esc(pl.medium.rule||'')+'</div>', '', 'pmed');
-    }
-    var side = '';
-    if(pl.short){
-      var sh = pl.short, sMax = 0, scol = [FB.cyan, FB.teal, FB.yellow, FB.magenta];
-      (sh.allocations||[]).forEach(function(a){ sMax = Math.max(sMax, a.pct||0, a.currentPct||0); });
-      sMax = Math.ceil((sMax+2)/5)*5 || 100;
-      side += '<div class="fb-title-note fb-block">'+fmtK(sh.monthly)+' בחודש · '+esc(sh.status||'')+' · הקו הלבן = היעד</div>';
-      side += (sh.allocations||[]).map(function(a, i){
-        var curP = a.currentPct || 0;
-        return '<div class="fb-target"><span class="fb-target-l">'+esc(a.label)+'</span>'
-          + '<div class="fb-target-track"><i style="width:'+(curP/sMax*100).toFixed(1)+'%;background:'+scol[i%scol.length]+'"></i><b style="right:'+((a.pct||0)/sMax*100).toFixed(1)+'%"></b></div>'
-          + '<span class="fb-target-n" dir="ltr">'+curP.toFixed(0)+'% → '+(a.pct||0)+'%</span></div>';
-      }).join('');
-      side += '<div class="fb-rule">'+esc(sh.rule||'')+'</div>';
-    }
-    else if(pl.shortChannel){
-      side += '<div class="fb-mid">'+fmtK(pl.shortChannel.monthly||0)+' בחודש</div><div class="fb-rule">'+esc(pl.shortChannel.target||'')+'</div>';
-    }
-    side += '<div class="fb-rule"><b>טווח ארוך:</b> '+(pl.longTermRule ? esc(pl.longTermRule) : 'פנסיה, קרן השתלמות וקופות הגמל — 100% במסלולים עוקבי <span dir="ltr" style="white-space:nowrap">S&amp;P 500</span>')+'</div>';
-    html += fbTile('fb-span5', pl.short ? 'טווח קצר · מצב מול יעד' : 'טווח קצר · קצב חודשי', side, '', 'pshort');
-    html += '</div>';
-    if(pl.asOf){ html += '<div class="fb-asof fb-block">התוכנית עודכנה '+esc(pl.asOf)+'</div>'; }
-    html += '</div>';
-    return html;
+    return fbTile('fb-span12 fb-plan2', 'התכנון קדימה',
+        (acts.length ? '<h4>פעולות פתוחות</h4>'+acts.join('') : '')
+      + (month.length ? '<h4>כל חודש</h4><div class="fb-month">'+month.map(function(m){ return '<div><span>'+m[0]+'</span><b>'+spMoney(m[1])+'</b></div>'; }).join('')+'</div>' : '')
+      + (rows ? '<h4>מניות, במחיר למניה בדולר</h4><table class="fb-lv"><thead><tr><th></th><th>עכשיו</th><th>יעד</th><th>בדיקה</th><th>יציאה</th></tr></thead><tbody>'+rows+'</tbody></table>' : ''),
+      pl.asOf ? '<span class="fb-title-note">עודכן '+esc(pl.asOf)+'</span>' : '');
   }
 
   /* ---------- DEBTS PAGE ---------- */
