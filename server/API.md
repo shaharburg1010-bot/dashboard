@@ -49,7 +49,7 @@ curl -s http://127.0.0.1:8787/v1/history/finance/<version>
 | Holdings table, abroad | `finance.shortMedium.ibkr.holdings[]`: `ticker`, `name`, `shares`, `price`, `valueUsd`, `valueIls`, `gainPct`, `changePct` |
 | Real estate | `finance.realEstate`: `currentEstLow`, `currentEstHigh`, `mortgage`, `purchaseDate`, `monthlyNet`, `oneTimeCosts` |
 | Loan | `finance.loan.amount` |
-| Plan | `finance.plan`: `theme`, `investments.items[]` (`ticker`, `status`, `entryZone`, `cancelBelow`, `sellPrice`, `suggestedSizeUsd`), `investments.note`, `pendingOrders[]` (`item`, `side`, `units`, `valueIls`, `status`), `medium` (`monthly`, `slots`, `rule`, optional `targets[]`), `shortChannel` (`monthly`, `target`), `asOf` |
+| Plan | `finance.plan`, copied from the file (see below): `investments.items[]` (`ticker`, `sellTarget`, `review`, `exit`: one number each, shown when the stock's row is opened), `actions[]` (`item`, `side`, `amount`, `until`, optional `units`, `limit`), `medium.monthly`, `shortChannel.monthly`, `asOf` |
 | Spending | `finance.spending` (its own area: `spending`) |
 
 Notes:
