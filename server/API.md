@@ -77,6 +77,9 @@ Optional `expires` (`YYYY-MM-DD`) and `warnDays` (default in `content.js`) put t
 - `property` (area `tasks`) builds the apartment page: `name`, `taskCat` (tasks with this `cat` live on that page and not on the
   tasks page), `docGroup` (its group in `documents`), `policies`, and `dates` (a list of `id`, `name`, `date`, `warnDays`).
 - `attentionDone` remembers which home page reminders Shahar marked as handled. The app writes it.
+- `agenda` (area `tasks`) is the copy of the calendar on the home page. A service on this machine writes it when something changed; do not write it by hand.
+  `agendaHide` = calendar titles that never show there: `{ "path": "agendaHide", "value": ["title"], "replace": true }`.
+- `trips` = what is booked and what is still open for the trip whose event starts on `date`: `[{ id, date, done: [..], open: [..] }]`. Update it whenever something is booked.
 
 ## The investment portfolio comes from a file (since 20.11.2026)
 Holdings abroad (`ibkr.holdings` quantities and costs), the bank funds (`bank.securitiesBreakdown` units),

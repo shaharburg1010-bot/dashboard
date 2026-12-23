@@ -67,6 +67,12 @@ The finance page is the exception to folding (Shahar, 23.12.2026): everything th
 and there is no prose or principles, only what there is and the planned actions (`financePlanHTML`).
 The price levels of a stock are part of its row in the portfolio (`holdRowFn`): one line per paper (today, total, price, value, share), and a tap opens the entry price, gain and levels. This is the only fold on the page.
 
+## The home page (24.12.2026)
+Order: היום (calendar + tasks), כדאי לטפל, מה מחכה לי, אנשים, ללמוד, גוף, פיננסים, גיחות, other pages. Finance is always an area of its own (Shahar).
+An area with nothing in it is not drawn. A number that is not current says how old it is ("לשקול", "17 ימים בלי רישום"), never poses as today's.
+The calendar comes from the `agenda` block (`homeAgenda` in `content.js`), copied by a service on the server; the app only reads it.
+`agendaHide` = titles to leave out, `trips` = what is booked and what is open for the trip that starts on a date.
+
 ## Rules of use (user test of 24.12.2026)
 - Nothing disappears without a way back: every delete, "done" or one-tap add goes through `removeWithUndo` or `toast(text, 'ביטול', fn)`.
   Undo puts back only that item, never a saved copy of the whole state (a sync may have brought newer data).

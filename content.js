@@ -24,6 +24,12 @@
 //       { "set": "property.dates[lease].date", "value": "2027-08-31" }
 //   attentionDone = { <item key>: <its date> }   what Shahar marked as handled; the item returns only when its date changes.
 //   tasks[].due = 'YYYY-MM-DD'   optional
+//   agenda = { day, events: [{ d, to?, t?, e?, x, k, long? }], birthdays: [{ d, x }], brief: { d, x, url }|null }
+//       a copy of the calendar for the home page. Written by a service on Shahar's machine, never by hand and never by the app.
+//       d = first day, to = last day, t/e = start and end hour, x = title, k = 'me'|'shared'|'army'|'holiday', long = a trip or a few days.
+//   agendaHide = ['title', ...]   calendar titles that never show on the home page (daily routines)
+//   trips = [ { id, date, done: [..], open: [..] } ]   what is booked and what is not, for the event that starts on `date`
+//       { "path": "trips", "value": [{ "id": "t1", "date": "2027-05-01", "done": ["טיסות"], "open": ["לינה"] }], "replace": true }
 export const BUCKET_KEYS = ['food', 'recurring', 'oneOff', 'fun'];
 // Defaults for a missing name only (the four budget keys are fixed by finance.spending.budget).
 const BUCKET_DEFAULT_NAMES = { food: 'אוכל', fun: 'בילויים', recurring: 'שוטפות', oneOff: 'חד-פעמי' };
@@ -218,6 +224,51 @@ export function attentionItems(state, todayIso, plantsDue) {
   out.sort((a, b) => a.days - b.days);
   if (plantsDue) out.unshift({ key: 'plants', title: plantsDue === 1 ? 'צמח אחד להשקיה' : plantsDue + ' צמחים להשקיה', note: '', date: todayIso, days: 0, href: '#plants' });
   return out;
+}
+
+/* ---------- the calendar on the home page (24.12.2026) ---------- */
+// -> null when there is no calendar copy; else
+// { today: [{ time, title, note, over }], tomorrow: [text], trip: { title, date, days, last, done, open }|null,
+//   next: [{ title, date, days, open }], birthdays: [{ title, date, days }], brief, staleSince: 'YYYY-MM-DD'|null }
+// `now` = 'HH:MM'. The nearest trip is the card; `next` = the other things to wait for, from two days ahead.
+export function homeAgenda(state, todayIso, now) {
+  const a = state && state.agenda;
+  if (!a || typeof a !== 'object') return null;
+  const hide = Array.isArray(state.agendaHide) ? state.agendaHide : [];
+  const evs = (Array.isArray(a.events) ? a.events : []).filter((e) => e && isIsoDate(e.d) && e.x && !hide.includes(e.x));
+  const last = (e) => (isIsoDate(e.to) ? e.to : e.d);
+  const at = (day) => evs.filter((e) => e.d <= day && last(e) >= day)
+    .map((e) => ({ e, key: e.d < day || !e.t ? '' : e.t })).sort((x, y) => x.key.localeCompare(y.key)).map((x) => x.e);
+  const today = at(todayIso).map((e) => {
+    const till = last(e) > todayIso ? 'עד ' + dayMonth(last(e)) : e.e ? 'עד ' + e.e : '';
+    return { time: e.d === todayIso && e.t ? e.t : '', title: String(e.x), note: till, over: !!e.e && last(e) === todayIso && e.e <= now };
+  });
+  const tomorrowIso = addDaysIso(todayIso, 1);
+  const tomorrow = at(tomorrowIso).filter((e) => e.d === tomorrowIso).map((e) => (e.t ? e.t + ' ' : '') + e.x);
+  const plans = new Map((Array.isArray(state.trips) ? state.trips : []).filter((t) => t && t.date).map((t) => [t.date, t]));
+  const list = (v) => (Array.isArray(v) ? v.map(String).filter(Boolean) : []);
+  const wait = (e) => { const p = e.long && plans.get(e.d) || {}; return { title: String(e.x), date: e.d, last: last(e), days: daysUntil(e.d, todayIso), done: list(p.done), open: list(p.open) }; };
+  const seen = new Set(), ahead = [];
+  for (const e of evs.filter((x) => x.d > todayIso && (x.k === 'shared' || x.long) && x.k !== 'army' && x.k !== 'holiday').sort((x, y) => x.d.localeCompare(y.d))) {
+    if (!e.long && seen.has(e.x)) continue;   // a weekly event shows once
+    seen.add(e.x); ahead.push(e);
+  }
+  const trip = ahead.find((e) => e.long) || null;
+  const birthdays = (Array.isArray(a.birthdays) ? a.birthdays : []).filter((b) => b && isIsoDate(b.d) && b.d >= todayIso && b.x)
+    .map((b) => ({ title: String(b.x), date: b.d, days: daysUntil(b.d, todayIso) })).sort((x, y) => x.days - y.days)
+    .filter((b, i) => i === 0 || b.days <= 30);
+  const br = a.brief;
+  return { today, tomorrow, trip: trip && wait(trip), next: ahead.filter((e) => e !== trip && e.d > tomorrowIso).map(wait), birthdays,
+    brief: br && br.x && isIsoDate(br.d) && daysUntil(br.d, todayIso) >= -1 && /^https:\/\//.test(br.url || '') ? { title: String(br.x), date: br.d, url: br.url } : null,
+    staleSince: isIsoDate(a.day) && daysUntil(a.day, todayIso) < -1 ? a.day : null };
+}
+function addDaysIso(iso, n) { return new Date(Date.parse(iso) + n * 864e5).toISOString().slice(0, 10); }
+function dayMonth(iso) { return Number(iso.slice(8)) + '.' + Number(iso.slice(5, 7)); }
+
+// Days since the newest date in the list, or null when there is none. A date in the future counts as today.
+export function daysSince(dates, todayIso) {
+  const l = (dates || []).filter(isIsoDate).sort().pop();
+  return l ? Math.max(0, -daysUntil(l, todayIso)) : null;
 }
 
 // Tasks for "עכשיו": urgent, or due within `ahead` days (or late). Dated ones first, by date; the rest keep their order.

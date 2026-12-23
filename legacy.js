@@ -306,79 +306,6 @@
     return claude.use('mcp').then(function(ns){ mcpNs = ns; return ns; }).catch(function(){ mcpNs = null; return null; });
   }
 
-  function openCalLinkPanel(btn, t){
-    var li = btn.closest('li');
-    var existing = li.querySelector('.cal-panel');
-    if(existing){ existing.remove(); return; }
-    var panel = document.createElement('div');
-    panel.className = 'cal-panel';
-    panel.innerHTML =
-      '<div class="cal-panel-row">'
-      + '<select class="cal-sel"></select>'
-      + '<input type="text" class="cal-q" placeholder="חיפוש חופשי (לא חובה)…" />'
-      + '<button type="button" class="search">חפש</button>'
-      + '<button type="button" class="cancel">ביטול</button>'
-      + '</div>'
-      + '<div class="cal-results"></div>';
-    li.appendChild(panel);
-    var sel = panel.querySelector('.cal-sel');
-    (STATE.calendars || []).forEach(function(c){
-      var opt = document.createElement('option');
-      opt.value = c.id; opt.textContent = c.name;
-      sel.appendChild(opt);
-    });
-    var qInp = panel.querySelector('.cal-q');
-    var resultsEl = panel.querySelector('.cal-results');
-    panel.querySelector('.cancel').addEventListener('click', function(){ panel.remove(); });
-    var doSearch = function(){
-      resultsEl.innerHTML = '<div class="cal-empty">מחפש…</div>';
-      getMcp().then(function(mcp){
-        if(!mcp){ resultsEl.innerHTML = '<div class="cal-empty">חיבור ליומן לא זמין כרגע בתצוגה הזו.</div>'; return; }
-        var now = new Date();
-        var later = new Date(now.getTime() + 180*24*3600*1000);
-        var input = {
-          calendarId: sel.value,
-          startTime: now.toISOString(),
-          endTime: later.toISOString(),
-          orderBy: 'startTime',
-          pageSize: 8
-        };
-        var q = qInp.value.trim();
-        if(q) input.fullText = q;
-        mcp.callTool('Google Calendar', 'list_events', input).then(function(res){
-          var payload = res.payload || {};
-          var events = payload.events || [];
-          if(events.length === 0){
-            resultsEl.innerHTML = '<div class="cal-empty">לא נמצאו אירועים תואמים בחצי השנה הקרובה.</div>';
-            return;
-          }
-          resultsEl.innerHTML = '';
-          events.forEach(function(ev){
-            var row = document.createElement('div');
-            row.className = 'cal-result-item';
-            var label = document.createElement('span');
-            label.textContent = (ev.summary || '(ללא כותרת)') + ' · ' + formatCalEvent(ev);
-            var pickBtn = document.createElement('button');
-            pickBtn.type = 'button';
-            pickBtn.textContent = 'בחר';
-            pickBtn.addEventListener('click', function(){
-              t.cal = { calendarId: sel.value, eventId: ev.id };
-              scheduleSave();
-            });
-            row.appendChild(label);
-            row.appendChild(pickBtn);
-            resultsEl.appendChild(row);
-          });
-        }).catch(function(err){
-          var code = err && err.code ? err.code : 'שגיאה';
-          resultsEl.innerHTML = '<div class="cal-empty">'+(code === 'needs_reauth' ? 'אין כרגע חיבור ליומן Google במכשיר הזה.' : code === 'offline' ? 'אין רשת.' : 'החיפוש ביומן נכשל ('+esc(code)+').')+'</div>';
-        });
-      });
-    };
-    panel.querySelector('.search').addEventListener('click', doSearch);
-    qInp.addEventListener('keydown', function(e){ if(e.key==='Enter'){ doSearch(); } });
-  }
-
   var calWatchUnsubs = [];
   function clearCalWatches(){
     calWatchUnsubs.forEach(function(u){ try{ u(); }catch(e){} });
@@ -502,6 +429,10 @@
     key:'<path d="M12 14a4 4 0 1 1-1.2-2.8L20 4M16.5 6.8l2.7 2.7"/>',
     bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
     chev:'<path d="M15 6l-6 6 6 6"/>',
+    cal:'<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    star:'<path d="M3 19l6-11 4 6 2-3 6 8z"/>',
+    people:'<circle cx="9" cy="8.5" r="3.5"/><path d="M3 20c0-3.5 2.7-5.5 6-5.5s6 2 6 5.5M16 5.5a3.2 3.2 0 010 6M18 14.8c2 .8 3 2.6 3 5.2"/>',
+    book:'<path d="M12 6.500C10 5 7 4.500 4 5v14c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500V5c-3-.5-6 0-8 1.500zM12 6.500v14"/>',
     grid:'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
     person:'<circle cx="12" cy="8" r="4"/><path d="M4.5 20c.8-4 3.8-6 7.5-6s6.7 2 7.5 6"/>',
     doc:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>'
@@ -540,11 +471,16 @@
     });
   }
   function hArea(cls, icon, title, href, more, body){
-    return '<section class="h-area '+cls+'"><a class="h-area-head" href="'+href+'"><span class="h-area-ic">'+hIcon(icon,19)+'</span><h2>'+title+'</h2>'
-      + (more ? '<span class="h-area-more num">'+more+' ‹</span>' : '')+'</a>'+body+'</section>';
+    var tag = href ? 'a' : 'div';
+    return '<section class="h-area '+cls+'"><'+tag+' class="h-area-head"'+(href ? ' href="'+href+'"' : '')+(/^https:/.test(href) ? ' target="_blank" rel="noopener"' : '')+'><span class="h-area-ic">'+hIcon(icon,19)+'</span><h2>'+title+'</h2>'
+      + (more ? '<span class="h-area-more num">'+more+' ‹</span>' : '')+'</'+tag+'>'+body+'</section>';
   }
-  function hTile(href, label, value, lines){
-    return '<a class="h-tile" href="'+href+'"><span class="l">'+label+'</span><b class="num">'+value+'</b>'
+  // The first `n` rows; the rest are folded under "עוד".
+  function hMore(rows, n){
+    return rows.slice(0, n).join('') + (rows.length > n ? '<details class="h-att-more"><summary>עוד '+(rows.length-n)+'</summary>'+rows.slice(n).join('')+'</details>' : '');
+  }
+  function hTile(href, label, value, lines, cls){
+    return '<a class="h-tile'+(cls ? ' '+cls : '')+'" href="'+href+'"><span class="l">'+label+'</span><b class="num">'+value+'</b>'
       + lines.map(function(x){ return '<span class="u num">'+x+'</span>'; }).join('')+'</a>';
   }
   function hBar(label, n, goal){
@@ -559,39 +495,50 @@
     var hello = hour < 12 ? 'בוקר טוב, שחר' : (hour < 18 ? 'צהריים טובים, שחר' : 'ערב טוב, שחר');
     var shortDate = now.toLocaleDateString('he-IL', {weekday:'long', day:'numeric', month:'numeric'});
     var html = '<header class="home-top"><span class="hello">'+hello+'</span><span class="home-date" title="'+esc(dateStr)+'">'+esc(shortDate)+'</span></header>';
-    html += '<div class="h-areas">';
+    html += '<div class="h-areas h-home">';
 
-    // 0. Only when something is close: a document, insurance, renewal or apartment date, plants to water
     var C = window.__DASH__.content, iso = todayIsoDate();
+    var ag = C.homeAgenda(state, iso, ('0'+hour).slice(-2)+':'+('0'+now.getMinutes()).slice(-2)) || {today:[], tomorrow:[], next:[], birthdays:[]};
+
+    // 1. Today: the calendar by the hour, then the tasks that are urgent or due (today, tomorrow or late)
+    var nowT = C.tasksNow(state.tasks, iso, 1);
+    html += hArea('a-tasks', 'cal', 'היום', 'https://calendar.google.com/calendar/r/day', 'ליומן',
+      (ag.staleSince ? '<p class="h-line">היומן כאן מעודכן ל-'+C.dueLabel(ag.staleSince, iso)+'</p>' : '')
+      + (ag.today.length ? '<div class="h-box h-evs">'+ag.today.map(function(e){
+          return '<div class="h-ev'+(e.over ? ' is-over' : '')+'"><b class="num">'+(e.time || 'כל היום')+'</b><span>'+esc(e.title)+(e.note ? '<small>'+esc(e.note)+'</small>' : '')+'</span></div>'; }).join('')+'</div>' : '')
+      + '<div class="h-box">'+nowT.map(function(t){ var d = C.dueLabel(t.due, iso); return '<div class="h-task h-todo"><button type="button" data-action="homedone" data-task="'+t.id+'" aria-label="בוצע: '+esc(t.text)+'"><i aria-hidden="true"></i></button><a href="#tasks"><span>'+esc(t.text)+'</span>'+(d ? '<em class="num'+(t.due < iso ? ' is-late' : '')+'">'+d+'</em>' : '')+'</a></div>'; }).join('')
+      + '<a class="h-task h-all" href="#tasks"><span>'+(nowT.length ? 'כל המשימות' : 'אין משימות להיום')+'</span><em class="num">'+tasksHere(state).length+' ‹</em></a></div>'
+      + (ag.tomorrow.length ? '<p class="h-line"><b>מחר:</b> '+esc(ag.tomorrow.join(' · '))+'</p>' : ''));
+
+    // 2. Only when something is close: a document, insurance, renewal or apartment date, plants to water
     var att = C.attentionItems(state, iso, pltApi().dueToday(pltApi().plantList(state), pltLog(state), iso).length);
     if(att.length){
       var attRow = function(x){
         return '<div class="h-att"><a href="'+x.href+'"><span>'+esc(x.title)+(x.note ? '<small>'+esc(x.note)+'</small>' : '')+'</span><em>'+C.inDays(x.days)+'</em></a>'
           + (x.key==='plants' ? '' : '<button type="button" class="att-done" data-action="attdone" data-key="'+esc(x.key)+'" data-date="'+x.date+'" aria-label="סמן כטופל">✓</button>')+'</div>'; };
-      html += '<section class="h-area a-att"><div class="h-area-head"><span class="h-area-ic">'+hIcon('bell',19)+'</span><h2>כדאי לטפל</h2></div><div class="h-box">'
-        + att.slice(0,3).map(attRow).join('')
-        + (att.length > 3 ? '<details class="h-att-more"><summary>עוד '+(att.length-3)+'</summary>'+att.slice(3).map(attRow).join('')+'</details>' : '')+'</div></section>';
+      html += hArea('a-att', 'bell', 'כדאי לטפל', '', '', '<div class="h-box">'+hMore(att.map(attRow), 3)+'</div>');
     }
 
-    // 1. Tasks: urgent ones, and ones whose date is today, tomorrow or late
-    var nowT = C.tasksNow(state.tasks, iso, 1);
-    html += hArea('a-tasks', 'tasks', 'משימות', '#tasks', 'כל ה-'+tasksHere(state).length,
-      '<div class="h-box">'+(nowT.length
-        ? nowT.map(function(t){ var d = C.dueLabel(t.due, iso); return '<div class="h-task h-todo"><button type="button" data-action="homedone" data-task="'+t.id+'" aria-label="בוצע: '+esc(t.text)+'"><i aria-hidden="true"></i></button><a href="#tasks"><span>'+esc(t.text)+'</span>'+(d ? '<em class="num'+(t.due < iso ? ' is-late' : '')+'">'+d+'</em>' : '')+'</a></div>'; }).join('')
-        : '<a class="h-task" href="#tasks"><span>אין משימות להיום</span></a>')+'</div>');
+    // 3. What is ahead: the nearest trip as a card, the rest as lines
+    var waitRow = function(x){
+      return '<div class="h-task"><span>'+esc(x.title)+'<small>'+C.dueLabel(x.date, iso)+(x.open && x.open.length ? ' · לסגור: '+esc(x.open.join(', ')) : '')+'</small></span><em class="num">'+C.inDays(x.days)+'</em></div>'; };
+    if(ag.trip || ag.next.length){
+      var tr = ag.trip;
+      html += hArea('a-wait', 'star', 'מה מחכה לי', '', '',
+        (tr ? '<div class="h-trip"><svg viewBox="0 0 340 110" preserveAspectRatio="none" aria-hidden="true"><path d="M0 110L70 35l35 38 55-68 62 74 38-34 80 65z"/></svg>'
+          + '<b class="num">'+(tr.days===1 ? 'מחר' : tr.days+'<small>ימים</small>')+'</b><span class="t">'+esc(tr.title)+'</span><span class="d num">'+C.dueLabel(tr.date, iso)+(tr.last !== tr.date ? ' עד '+C.dueLabel(tr.last, iso) : '')+'</span>'
+          + (tr.done.length || tr.open.length ? '<span class="h-chips">'+tr.done.map(function(x){ return '<i>'+esc(x)+' ✓</i>'; }).join('')+tr.open.map(function(x){ return '<i class="o">לסגור '+esc(x)+'</i>'; }).join('')+'</span>' : '')+'</div>' : '')
+        + (ag.next.length ? '<div class="h-box">'+hMore(ag.next.map(waitRow), 3)+'</div>' : ''));
+    }
 
-    // 2. Money: investments, the three ranges, debts
-    var f = state.finance || {};
-    // One tile for each side: the sum in shekels. Borrowed things are on the tasks page.
-    var debtTile = function(label, dir){
-      var list = state.debts.filter(function(d){ return d.direction===dir && C.isMoneyDebt(d); }), sum = debtSumText(list);
-      return '<a class="h-debt" href="#debts"><span>'+label+'</span><b class="num">'+(sum !== fmt(0) || !list.length ? sum : list.length===1 ? 'חוב אחד' : list.length+' חובות')+'</b></a>'; };
-    html += hArea('a-money', 'money', 'כסף', '#finance', 'לפיננסים',
-      '<a class="h-money" href="#finance"><span class="h-total num">'+fmt(investmentsTotal(f))+'</span><span class="h-ranges">'
-      + [['קצר',shortTotal(f)],['בינוני',mediumTotal(f)],['ארוך',longTotal(f)]].map(function(r){ return '<span>'+r[0]+'<b class="num">'+fmt(r[1])+'</b></span>'; }).join('')
-      + '</span></a><div class="h-debts">' + debtTile('חייבים לי', 'owed') + debtTile('אני חייב', 'owes') + '</div>');
+    // 4. People: the next birthdays
+    if(ag.birthdays.length) html += hArea('a-ppl', 'people', 'אנשים', '', '', '<div class="h-box">'+hMore(ag.birthdays.map(function(b){
+      return '<div class="h-task"><span>'+esc(b.title)+'</span><em class="num">'+C.inDays(b.days)+'</em></div>'; }), 3)+'</div>');
 
-    // 3. Body: food, training, weight
+    // 5. The morning brief
+    if(ag.brief) html += hArea('a-learn', 'book', 'ללמוד', '', '', '<a class="h-box h-task" href="'+esc(ag.brief.url)+'" target="_blank" rel="noopener"><span>'+esc(ag.brief.title)+'<small>הבריף של '+(ag.brief.date===iso ? 'הבוקר' : 'אתמול')+'</small></span><em>‹</em></a>');
+
+    // 6. Body. A number that is not from now says how old it is instead of posing as today's.
     var dd = dietData(state), today = dietToday(), dweek = dietWeek(dd, dietSunday(today));
     var room = dietRoom(dd, dweek, today);
     var protLeft = Math.max(0, Math.round((dd.stats.protein||0) - ((room.day && room.day.p) || 0)));
@@ -603,20 +550,34 @@
       d.workouts.forEach(function(w){ var L = dayLetter(w.dayName); if(L==='A') aDone++; else if(L==='B') bDone++; });
       runDone += d.runs.length;
     });
-    var gymLeft = Math.max(0, wg.A - aDone) + Math.max(0, wg.B - bDone), runLeft = Math.max(0, wg.runs - runDone);
+    var goalAll = wg.A + wg.B + wg.runs, doneAll = Math.min(aDone, wg.A) + Math.min(bDone, wg.B) + Math.min(runDone, wg.runs);
     var lw = dd.weights[dd.weights.length-1];
+    var ateAgo = C.daysSince(dd.log.map(function(x){ return x.date; }), iso), wAgo = C.daysSince(dd.weights.map(function(x){ return x.date; }), iso);
     html += hArea('a-body', 'sport', 'גוף', '#sports', '', '<div class="h-three">'
-      + hTile('#diet', 'תזונה', dietNum(room.left,0), ['קל׳ להיום', protLeft+' ג׳ חלבון'])
-      + hTile('#sports', 'כושר', gymLeft+runLeft || '✓', [gymLeft+runLeft ? 'נשארו השבוע' : 'היעד הושלם'])
-      + hTile('#diet', 'משקל', lw ? lw.kg.toFixed(1) : '—', ['יעד '+dd.stats.goal]) + '</div>');
+      + (ateAgo === null || ateAgo > 1 ? hTile('#diet', 'תזונה', 'לרשום', [ateAgo === null ? 'עוד לא נרשם' : ateAgo+' ימים בלי רישום'], 'is-old')
+        : hTile('#diet', 'תזונה', dietNum(room.left,0), ['קל׳ להיום', protLeft+' ג׳ חלבון']))
+      + hTile('#sports', 'אימונים', doneAll >= goalAll ? '✓' : doneAll+' מתוך '+goalAll, [doneAll >= goalAll ? 'היעד הושלם' : 'השבוע'])
+      + (wAgo === null || wAgo > 10 ? hTile('#diet', 'משקל', 'לשקול', lw ? [lw.kg.toFixed(1)+' לפני '+wAgo+' ימים'] : ['יעד '+dd.stats.goal], 'is-old')
+        : hTile('#diet', 'משקל', lw.kg.toFixed(1), ['יעד '+dd.stats.goal])) + '</div>');
 
-    // 4. Sorties: a bar for each goal of the current period
+    // 7. Finance, an area of its own (Shahar, 24.12.2026): investments, the three ranges, debts
+    var f = state.finance || {};
+    // One tile for each side: the sum in shekels. Borrowed things are on the tasks page.
+    var debtTile = function(label, dir){
+      var list = state.debts.filter(function(d){ return d.direction===dir && C.isMoneyDebt(d); }), sum = debtSumText(list);
+      return '<a class="h-debt" href="#debts"><span>'+label+'</span><b class="num">'+(sum !== fmt(0) || !list.length ? sum : list.length===1 ? 'חוב אחד' : list.length+' חובות')+'</b></a>'; };
+    html += hArea('a-fin', 'money', 'פיננסים', '#finance', 'לדף',
+      '<a class="h-box h-money" href="#finance"><span class="l">השקעות</span><b class="h-total num">'+fmt(investmentsTotal(f))+'</b><span class="h-ranges">'
+      + [['קצר',shortTotal(f)],['בינוני',mediumTotal(f)],['ארוך',longTotal(f)]].map(function(r){ return '<span>'+r[0]+'<b class="num">'+fmt(r[1])+'</b></span>'; }).join('')
+      + '</span></a><div class="h-debts">' + debtTile('חייבים לי', 'owed') + debtTile('אני חייב', 'owes') + '</div>');
+
+    // 8. Sorties: a bar for each goal of the current period
     var st = srtStats(state, 0), g = st.goals || {};
     html += hArea('a-fly', 'fly', 'גיחות', '#sorties', 'תקופה '+esc(st.period.name),
       '<a class="h-box h-bars" href="#sorties">'+hBar('גיחות', st.flights||0, g.flights)+hBar('לילה', st.night||0, g.night)
       + hBar('מאמן', st.sim||0, g.sim)+hBar('ימי זכאות', st.credit||0, g.days)+'</a>');
 
-    // 5. Everything else: plain buttons
+    // 9. Everything else: plain buttons
     var prop = C.propertyInfo(state);
     html += '<nav class="h-area a-more" aria-label="עוד דפים">'
       + [['#plants','home','בית'], prop && ['#property','key',esc(prop.name)],['#leisure','leisure','פנאי'],['#documents','doc','מסמכים']].filter(Boolean).map(function(x){
@@ -789,8 +750,7 @@
           + '<option value="__new__">+ נושא חדש…</option></select></span></label>'
           + '<label class="tk-f"><span>הערה</span><input type="text" class="note-input" data-action="note" data-task="'+t.id+'" placeholder="הערה או קישור" value="'+esc(t.note||'')+'" /></label>'
           + '<div class="tk-btns"><button type="button" class="soft-btn" data-action="urgent" data-task="'+t.id+'">'+(t.urgent ? 'להוריד מ״עכשיו״' : 'להעלות ל״עכשיו״')+'</button>'
-          + (t.cal ? '<button type="button" class="soft-btn" data-action="calunlink" data-task="'+t.id+'">לנתק מהיומן</button>'
-                   : '<button type="button" class="soft-btn cal-btn" data-action="callink" data-task="'+t.id+'">לקשר ליומן</button>')
+          + (t.cal ? '<button type="button" class="soft-btn" data-action="calunlink" data-task="'+t.id+'">לנתק מהיומן</button>' : '')
           + '</div></div></li>';
   }
   var OPEN_CATS = {};   // category groups opened in this visit (screen only, never saved)
@@ -3225,14 +3185,6 @@
         var ids = list.map(function(li){ return li.getAttribute('data-task'); });
         reorderCategoryTasks(cat, ids);
         scheduleSave();
-      });
-    });
-    document.querySelectorAll('.cal-btn[data-action="callink"]').forEach(function(btn){
-      btn.addEventListener('click', function(){
-        var id = btn.getAttribute('data-task');
-        var t = STATE.tasks.find(function(x){return x.id===id;});
-        if(!t) return;
-        openCalLinkPanel(btn, t);
       });
     });
     document.querySelectorAll('[data-action="calunlink"]').forEach(function(btn){
