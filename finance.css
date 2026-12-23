@@ -243,18 +243,16 @@
 .fb-two > div { background: var(--t); border-radius: 16px; padding: 10px 14px 12px; min-width: 0; }
 .fb-two > div > span:first-child { display: block; font-size: 14px; color: var(--text-muted); }
 .fb-two .fb-pct { font-size: 22px; font-weight: 700; } .fb-two .fb-sec-amt { font-size: 15px; margin: 0; text-align: right; }
-.fb-hr-t { display: grid; grid-template-columns: minmax(0,1.3fr) .8fr 1fr .9fr; gap: 6px; align-items: start; font-size: 16px; }
-.fb-hr-t > b { font-size: 16.5px; font-weight: 700; line-height: 1.3; }
-.fb-hr-t > span { text-align: center; } .fb-hr-t .fb-pct { font-size: 15px; } .fb-hr-t .fb-pct + .fb-pct { display: block; font-size: 13px; font-weight: 500; }
-.fb-hold-head { font-size: 13px; color: var(--text-muted); margin-top: 14px; }
-.fb-hold-h { font-size: 15px; font-weight: 600; margin: 18px 0 0; }
-.fb-hr { padding: 12px 0; border-top: 1px solid var(--border); } .fb-hold-head + .fb-hr { margin-top: 6px; }
-.fb-hr-s { font-size: 13.5px; color: var(--text-muted); margin-top: 3px; line-height: 1.6; }
-.fb-hr-s > span { white-space: nowrap; }
-.fb-hr-s em { font-style: normal; font-weight: 600; margin-inline-end: 8px; padding: 1px 9px; border-radius: 999px; background: var(--t); color: var(--c); }
-.fb-hr-l { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; font-variant-numeric: tabular-nums; }
-.fb-hr-l > div { display: grid; grid-template-columns: auto 1fr; column-gap: 6px; align-items: baseline; border: 1px solid var(--border); border-radius: 12px; padding: 5px 10px 6px; min-width: 0; }
-.fb-hr-l > .on { background: var(--t); border-color: transparent; }
-.fb-hr-l small { font-size: 13px; color: var(--text-muted); } .fb-hr-l .fb-ed { font-size: 15px; white-space: nowrap; text-align: left; }
-.fb-hr-l b { grid-column: 1 / -1; font-size: 16px; font-weight: 700; text-align: right; }
 .fb-none { color: var(--text-muted); font-size: 16px; }
+/* the portfolio: five columns, two lines, one size for every paper */
+.fb-hr { display: grid; grid-template-columns: minmax(0,1.25fr) repeat(4, minmax(0,1fr)); gap: 5px 4px; align-items: center; padding: 11px 0; border-top: 1px solid var(--border); font-size: 15px; line-height: 1.35; font-weight: 500; font-variant-numeric: tabular-nums; }
+.fb-hr > * { min-width: 0; text-align: center; white-space: nowrap; }
+.fb-hr > :first-child, .fb-hr > :nth-child(6):not(b.two ~ *) { text-align: right; }
+.fb-hr > b { font-weight: 700; } .fb-hr > b.two { grid-row: span 2; white-space: normal; }
+.fb-hr > b.two > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fb-hr .fb-pct { font-weight: 500; } .fb-hr .up { color: var(--fb-up); } .fb-hr .down { color: var(--fb-down); }
+.fb-hr .fb-ed { display: inline; padding: 0; margin: 0; text-align: inherit; font-size: inherit; }
+.fb-no { color: var(--text-muted); opacity: .6; }
+.fb-hold-head { border-top: 0; margin-top: 8px; padding: 6px 0; gap: 1px 4px; font-size: 13px; font-weight: 400; color: var(--text-muted); }
+.fb-hold-h { font-size: 15px; font-weight: 600; margin: 18px 0 0; }
+@media (max-width: 360px) { .fb-hr { font-size: 14px; } .fb-hold-head { font-size: 12px; } }
