@@ -481,20 +481,29 @@
 
   var HICON = {
     tasks:'<path d="M4 12l5 5L20 6"/>',
-    diet:'<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+    money:'<path d="M4 19V11M10 19V5M16 19v-6M21 19H3"/>',
     sport:'<path d="M6 9v6M18 9v6M3 11v2M21 11v2M6 12h12"/>',
+    fly:'<path d="M21 4L3 11l6 3 3 6z"/>',
     leisure:'<path d="M4 5h7v14H4zM13 5h7v14h-7z"/>',
-    debts:'<path d="M7 7h10v10H7z"/><path d="M3 12h4M17 12h4"/>',
-    weight:'<path d="M5 20h14l-2-11H7z"/><circle cx="12" cy="6" r="2"/>',
-    doc:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
-    chev:'<path d="M15 6l-6 6 6 6"/>'
+    plant:'<path d="M12 21v-9M12 12c0-5 3-8 8-8 0 5-3 8-8 8zM12 15c0-4-3-6-7-6 0 4 3 6 7 6z"/>',
+    doc:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>'
   };
   function hIcon(name, size){
     var s = size || 18;
     return '<svg class="h-ic" width="'+s+'" height="'+s+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+HICON[name]+'</svg>';
   }
-  function hTile(href, icon, label, value){
-    return '<a class="h-tile" href="'+href+'">'+hIcon(icon,16)+'<span class="h-tile-t"><span class="l">'+label+'</span><span class="v num">'+value+'</span></span></a>';
+  // Home page (23.12.2026): one named, coloured area per subject; nothing appears in two areas.
+  function hArea(cls, icon, title, href, more, body){
+    return '<section class="h-area '+cls+'"><a class="h-area-head" href="'+href+'"><span class="h-area-ic">'+hIcon(icon,19)+'</span><h2>'+title+'</h2>'
+      + (more ? '<span class="h-area-more num">'+more+' ‹</span>' : '')+'</a>'+body+'</section>';
+  }
+  function hTile(href, label, value, lines){
+    return '<a class="h-tile" href="'+href+'"><span class="l">'+label+'</span><b class="num">'+value+'</b>'
+      + lines.map(function(x){ return '<span class="u num">'+x+'</span>'; }).join('')+'</a>';
+  }
+  function hBar(label, n, goal){
+    var pct = goal ? Math.min(100, Math.round(n/goal*100)) : 0;
+    return '<span class="h-bar"><span>'+label+'</span><span class="h-bar-track"><i style="width:'+pct+'%"></i></span><b class="num" dir="ltr">'+n+(goal ? '/'+goal : '')+'</b></span>';
   }
 
   function homeHTML(state){
@@ -503,77 +512,56 @@
     var hour = now.getHours();
     var hello = hour < 12 ? 'בוקר טוב, שחר' : (hour < 18 ? 'צהריים טובים, שחר' : 'ערב טוב, שחר');
     var shortDate = now.toLocaleDateString('he-IL', {weekday:'long', day:'numeric', month:'numeric'});
-    var html = '';
-    html += '<header class="home-top">';
-    html += '<div class="who"><span class="avatar" aria-hidden="true">ש</span><span class="hello">'+hello+'</span></div>';
-    html += '<span class="date-pill" title="'+esc(dateStr)+'">'+esc(shortDate)+'</span>';
-    html += '</header>';
+    var html = '<header class="home-top"><span class="hello">'+hello+'</span><span class="home-date" title="'+esc(dateStr)+'">'+esc(shortDate)+'</span></header>';
+    html += '<div class="h-areas">';
 
-    // On a computer the page splits into two columns (.h-cols in styles.css); on the phone it stays one.
-    html += '<div class="h-cols"><div class="h-main">';
-    // 1. Hero: total investments (design 21.11.2026, canvas row 5)
+    // 1. Tasks: every urgent task by name
+    var urgent = state.tasks.filter(function(t){ return t.urgent; });
+    html += hArea('a-tasks', 'tasks', 'משימות דחופות', '#tasks', 'כל ה-'+state.tasks.length,
+      '<div class="h-box">'+(urgent.length
+        ? urgent.map(function(t){ return '<a class="h-task" href="#tasks"><i aria-hidden="true"></i><span>'+esc(t.text)+'</span></a>'; }).join('')
+        : '<a class="h-task" href="#tasks"><span>אין משימות דחופות</span></a>')+'</div>');
+
+    // 2. Money: investments, the three ranges, debts
     var f = state.finance || {};
-    html += '<a class="h-hero" href="#finance">';
-    html += '<div class="h-hero-top"><span>השווי שלך</span><span class="h-hero-btn">לפיננסים ›</span></div>';
-    html += '<div class="h-hero-n num">'+fmt(investmentsTotal(f))+'</div>';
-    html += '<div class="h-hero-split"><span>קצר <b class="num">'+fmt(shortTotal(f))+'</b></span><span>בינוני <b class="num">'+fmt(mediumTotal(f))+'</b></span><span>ארוך <b class="num">'+fmt(longTotal(f))+'</b></span></div>';
-    html += '</a>';
+    var owes = sumDebtAmount(state.debts.filter(function(d){return d.direction==='owes';}));
+    var owed = sumDebtAmount(state.debts.filter(function(d){return d.direction==='owed';}));
+    var debtRow = function(label, n){ return '<a class="h-debt" href="#debts"><span>'+label+'</span><b class="num">'+fmt(n)+'</b></a>'; };
+    html += hArea('a-money', 'money', 'כסף', '#finance', 'לפיננסים',
+      '<a class="h-money" href="#finance"><span class="h-total num">'+fmt(investmentsTotal(f))+'</span><span class="h-ranges">'
+      + [['קצר',shortTotal(f)],['בינוני',mediumTotal(f)],['ארוך',longTotal(f)]].map(function(r){ return '<span>'+r[0]+'<b class="num">'+fmt(r[1])+'</b></span>'; }).join('')
+      + '</span></a>' + (owed || !owes ? debtRow('חייבים לך', owed) : '') + (owes ? debtRow('אתה חייב', owes) : ''));
 
-    // 2. Four tiles
-    var urgent = state.tasks.filter(function(t){ return t.urgent; }).length;
+    // 3. Body: food, training, weight
     var dd = dietData(state), today = dietToday(), dweek = dietWeek(dd, dietSunday(today));
     var room = dietRoom(dd, dweek, today);
+    var protLeft = Math.max(0, Math.round((dd.stats.protein||0) - ((room.day && room.day.p) || 0)));
     // Week = Sunday to today. Weekly goal (Shahar, 22.11.2026): workout A twice, workout B once, 2 runs.
     // Only A and B count; the Friday sea workout and any other type are not part of the goal.
     var wg = (state.sports && state.sports.weekGoal) || {A:2, B:1, runs:2};
-    var sdays = buildDailyMarks(state, new Date().getDay() + 1);
     var aDone = 0, bDone = 0, runDone = 0;
-    sdays.forEach(function(d){
+    buildDailyMarks(state, new Date().getDay() + 1).forEach(function(d){
       d.workouts.forEach(function(w){ var L = dayLetter(w.dayName); if(L==='A') aDone++; else if(L==='B') bDone++; });
       runDone += d.runs.length;
     });
-    var aLeft = Math.max(0, wg.A - aDone), bLeft = Math.max(0, wg.B - bDone), runLeft = Math.max(0, wg.runs - runDone);
-    var gymParts = [];
-    if(aLeft) gymParts.push(aLeft+'A');
-    if(bLeft) gymParts.push(bLeft+'B');
-    var sportTxt = (aLeft || bLeft || runLeft)
-      ? 'עוד '+(aLeft+bLeft)+' חדר כושר'+(gymParts.length?' ('+gymParts.join(', ')+')':'')+' · '+runLeft+' ריצות השבוע'
-      : 'יעד השבוע הושלם';
-    var lz = state.leisure || {};
-    var lzN = ['books','movies','travel','learning','cooking'].reduce(function(a,k){ return a + ((lz[k]||[]).length); }, 0);
-    html += '<div class="h-tiles">';
-    html += hTile('#tasks', 'tasks', 'משימות', state.tasks.length+' פתוחות'+(urgent?' · '+urgent+' דחופות':''));
-    var protLeft = Math.max(0, Math.round((dd.stats.protein||0) - ((room.day && room.day.p) || 0)));
-    html += hTile('#diet', 'diet', 'תזונה', 'עוד '+dietNum(room.left,0)+' קל׳ · '+protLeft+' ג׳ חלבון היום');
-    html += hTile('#sports', 'sport', 'כושר', sportTxt);
-    html += hTile('#leisure', 'leisure', 'פנאי', lzN+' רעיונות');
-    html += '</div>';
-
-    // 3. Progress row: sorties in the current period
-    var st = srtStats(state, 0), g = st.goals || {};
-    var goal = g.flights || 0, done = st.flights || 0;
-    var frac = goal ? Math.min(1, done/goal) : 0, C = 75.4;
-    html += '<a class="h-progress" href="#sorties">';
-    html += '<svg width="34" height="34" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="12" fill="none" stroke="currentColor" stroke-opacity="0.18" stroke-width="3"/><circle cx="15" cy="15" r="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="'+(C*frac).toFixed(1)+' 80" transform="rotate(-90 15 15)"/></svg>';
-    html += '<span class="h-progress-t"><span class="t">גיחות · '+esc(st.period.name)+'</span><span class="s">'+done+' מתוך '+goal+' · לילה '+st.night+'/'+g.night+' · מאמן '+st.sim+'/'+g.sim+' · ימי זכאות '+st.credit+'/'+g.days+'</span></span>';
-    html += hIcon('chev', 18) + '</a>';
-    html += '</div><div class="h-side">';
-
-    // 4. List card: debts, weight, urgent tasks
-    var owes = state.debts.filter(function(d){return d.direction==='owes';});
-    var owed = state.debts.filter(function(d){return d.direction==='owed';});
+    var gymLeft = Math.max(0, wg.A - aDone) + Math.max(0, wg.B - bDone), runLeft = Math.max(0, wg.runs - runDone);
     var lw = dd.weights[dd.weights.length-1];
-    html += '<div class="h-list">';
-    html += '<a class="h-row big" href="#debts">'+hIcon('debts',22)+'<span class="h-row-t"><span class="t">חובות והלוואות</span><span class="n num">'+fmt(sumDebtAmount(owed))+'</span><span class="s">חייבים לשחר · שחר חייב '+fmt(sumDebtAmount(owes))+'</span></span></a>';
-    if(lw) html += '<a class="h-row" href="#diet">'+hIcon('weight',22)+'<span class="h-row-t"><span class="t">משקל</span><span class="s">יעד '+dd.stats.goal+' ק״ג</span></span><span class="v num">'+lw.kg.toFixed(1)+'</span></a>';
-    var docN = window.__DASH__.content.documentGroups(state).reduce(function(a,g){ return a + g.items.length; }, 0);
-    if(docN) html += '<a class="h-row" href="#documents">'+hIcon('doc',22)+'<span class="h-row-t"><span class="t">מסמכים</span></span><span class="v num">'+docN+'</span></a>';
-    state.tasks.filter(function(t){ return t.urgent; }).slice(0,3).forEach(function(t){
-      html += '<a class="h-row" href="#tasks">'+hIcon('tasks',22)+'<span class="h-row-t"><span class="t">'+esc(t.text)+'</span><span class="s">דחוף</span></span></a>';
-    });
-    html += '<a class="h-more" href="#tasks">לכל המשימות</a>';
+    html += hArea('a-body', 'sport', 'גוף', '#sports', '', '<div class="h-three">'
+      + hTile('#diet', 'תזונה', dietNum(room.left,0), ['קל׳ להיום', protLeft+' ג׳ חלבון'])
+      + hTile('#sports', 'כושר', gymLeft+runLeft || '✓', [gymLeft+runLeft ? 'נשארו השבוע' : 'היעד הושלם'])
+      + hTile('#diet', 'משקל', lw ? lw.kg.toFixed(1) : '—', ['יעד '+dd.stats.goal]) + '</div>');
+
+    // 4. Sorties: a bar for each goal of the current period
+    var st = srtStats(state, 0), g = st.goals || {};
+    html += hArea('a-fly', 'fly', 'גיחות', '#sorties', 'תקופה '+esc(st.period.name),
+      '<a class="h-box h-bars" href="#sorties">'+hBar('גיחות', st.flights||0, g.flights)+hBar('לילה', st.night||0, g.night)
+      + hBar('מאמן', st.sim||0, g.sim)+hBar('ימי זכאות', st.credit||0, g.days)+'</a>');
+
+    // 5. Everything else: plain buttons
+    html += '<nav class="h-area a-more h-three" aria-label="עוד דפים">'
+      + [['#documents','doc','מסמכים'],['#leisure','leisure','פנאי'],['#plants','plant','צמחים']].map(function(x){
+          return '<a class="h-tile" href="'+x[0]+'">'+hIcon(x[1],22)+'<span class="l">'+x[2]+'</span></a>'; }).join('')+'</nav>';
     html += '</div>';
-    html += '</div></div>';
     html += '<footer class="foot">נבנה עבור שחר בורג · מתעדכן אוטומטית עם כל פעולה</footer>';
     return html;
   }
