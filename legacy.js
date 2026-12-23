@@ -917,13 +917,15 @@
     return '<div class="fb-donut-wrap">'+svg+'<div class="fb-donut-center"><div class="fb-donut-top">'+centerTop+'</div><div class="fb-donut-sub">'+centerSub+'</div></div></div>';
   }
 
+  // Where the money is invested: a bar and the share of each part. The amounts are in the areas below it.
   function fbSplitBar(segs){
     var total = segs.reduce(function(a,s){ return a+s.v; }, 0) || 1;
+    var pct = function(v){ var p = v/total*100; return p > 0 && p < 1 ? 'פחות מ-1%' : Math.round(p)+'%'; };
     return '<div class="fb-split">'+segs.map(function(s){
       return s.v>0 ? '<i style="width:'+(s.v/total*100).toFixed(2)+'%;background:'+s.color+'"></i>' : '';
     }).join('')+'</div>'
-      + '<div class="fb-split-legend">'+segs.map(function(s){
-      return '<div><span><i style="background:'+s.color+'"></i>'+esc(s.label)+'</span>'+fmtK(s.v)+'</div>';
+      + '<div class="fb-split-legend fb-inline">'+segs.map(function(s){
+      return '<div><span><i style="background:'+s.color+'"></i>'+esc(s.label)+'</span><b class="num">'+pct(s.v)+'</b></div>';
     }).join('')+'</div>';
   }
 
@@ -1098,6 +1100,7 @@
     html += fbTile('fb-span12 fb-hero', '',
         '<div class="fb-hero-label">סך ההשקעות</div>'
       + '<div class="fb-big">'+fmtK(invV)+'</div>'
+      + fbSplitBar([{label:'טווח ארוך', v:longV, color:'#DCE6FF'},{label:'טווח בינוני', v:medV, color:'#7F9BE0'},{label:'טווח קצר', v:shortV, color:'#F0D79A'}])
       + '<div class="fb-hero-foot"><span>שווי נקי משוער (כולל נדל״ן, פחות הלוואות)</span>'+fmtK(netWorth)+'</div>');
     var ilV = (bank.securitiesBreakdown||[]).reduce(function(a,x){ return a+(x.value||0); }, 0);
     var dayIls = g.dailyIls;

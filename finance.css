@@ -237,7 +237,8 @@
 /* ---- Finance, always open (Shahar, 23.12.2026): one narrow column, then what comes next as plain numbers ---- */
 .page[data-page=finance] { max-width: 820px; margin-inline: auto; }
 .page .fb-in .fb-table-wrap { margin-top: 12px; }
-.page .fb-hero-foot { margin-top: 0; }
+.page .fb-hero-foot { margin-top: 16px; }
+.page .fb-hero .fb-split-legend b { color: #fff; }
 .fb-plan2 h4 { font-size: 15px; font-weight: 600; color: var(--c); margin: 20px 0 6px; }
 .fb-plan2 h4:first-child { margin-top: 0; }
 .fb-month > div { display: flex; justify-content: space-between; align-items: center; min-height: 40px; font-size: 16.5px; }
