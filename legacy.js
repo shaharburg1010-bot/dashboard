@@ -949,10 +949,21 @@
     var rows = SP_KEYS.map(function(k){ plan += bud[k]||0; spent += b[k]; com += cm[k]||0; return spBucketRow(k, b[k], bud[k]||0, cm[k], hints[k]); }).join('');
     var left = plan - spent - com, days = spDaysLeft(cur);
     return rows
-      + '<div class="fb-now"><div><div class="fb-kpi-sub">הוצאתי</div><div class="fb-now-n">'+spMoney(spent)+'</div></div>'
-      + '<div><div class="fb-kpi-sub">אפשר עוד לבזבז</div><div class="fb-now-n '+(left<0?'down':'up')+'">'+spMoney(left)+'</div></div></div>'
       + ((days && left > 0) ? '<div class="fb-kpi-sub">'+days+' ימים עד סוף החודש · כ-'+spMoney(left/days*7)+' בשבוע</div>' : '')
       + (b.other ? '<div class="fb-kpi-sub">לא נספר (עבור אחרים): '+spMoney(b.other)+'</div>' : '');
+  }
+  // The header of the spending column, in the same style as "סך ההשקעות": spent this month, by kind, and against the budget.
+  function spHeroHTML(cur, bud){
+    var b = budgetBuckets(cur.byCat, bud), cm = cur.committed || {}, COL = ['#DCE6FF','#7F9BE0','#F0D79A','#9FD8C8'];
+    var plan = 0, spent = 0, com = 0;
+    SP_KEYS.forEach(function(k){ plan += bud[k]||0; spent += b[k]; com += cm[k]||0; });
+    var left = plan - spent - com, d = /^\d{4}-\d{2}/.test(cur.id||'') ? new Date(cur.id.slice(0,7)+'-15T12:00:00') : null;
+    var segs = SP_KEYS.slice().sort(function(x,y){ return b[y]-b[x]; }).map(function(k, i){ return {label:SP_BUCKET_NAMES[k], v:b[k], color:COL[i % COL.length]}; });
+    return fbTile('fb-span12 fb-hero', '',
+        '<div class="fb-hero-label">הוצאות ב'+esc(d ? d.toLocaleDateString('he-IL',{month:'long'}) : (cur.label||''))+'</div>'
+      + '<div class="fb-big">'+spMoney(spent)+'</div>'
+      + fbSplitBar(segs)
+      + '<div class="fb-hero-foot"><span>'+(left<0 ? 'חריגה מהתקציב' : 'נשאר בתקציב')+'</span>'+spMoney(Math.abs(left))+'</div>');
   }
   // Tile 3 — average of the last 3 full months, per bucket, against the budget.
   function spAvgHTML(full, bud){
@@ -992,6 +1003,7 @@
     SP_DATA = sp; SP_BUCKET_NAMES = CT().bucketNames(sp);
     var bud = sp.budget, cur = sp.months[sp.months.length-1];
     var full = sp.months.filter(function(m){ return !m.partial; }).slice(-3);
+    html = spHeroHTML(cur, bud);   // instead of the plain heading
     html += fbTile('fb-span6', 'חודש אידיאלי', spIdealHTML(bud));
     html += fbTile('fb-span6', esc(cur.label||cur.id)+' · עמידה בתקציב', spCurrentHTML(cur, bud), cur.asOf?'<span class="fb-title-note">נכון ל-'+esc(cur.asOf)+'</span>':'');
     html += fbTile('fb-span6', 'ממוצע 3 חודשים', spAvgHTML(full, bud));
