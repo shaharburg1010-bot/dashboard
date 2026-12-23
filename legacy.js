@@ -1252,31 +1252,37 @@
     var box = function(label, n, p){ return '<div><span>'+label+'</span>'+pctHTML(p)+amtHTML(n)+'</div>'; };
     return '<div class="fb-two">'+box('סך הכול', gain, gainPct)+box('היום', day, dayPct)+'</div>';
   }
-  /* The portfolio table. Every paper has the same two lines in the same five columns, one font size:
-       name    total    today    share of the portfolio   how far to the sell price
-       review  entry    now      exit                     sell
-     Red: the price now is below the entry price, or a level it fell to. */
-  var HOLD_HEAD = '<div class="fb-hr fb-hold-head"><span></span><span>סה״כ</span><span>היום</span><span>מהתיק</span><span>עד מכירה</span>'
-    + '<span>בדיקה</span><span>כניסה</span><span>עכשיו</span><span>יציאה</span><span>מכירה</span></div>';
+  /* The portfolio: one line per paper with what is looked at daily (price, today, total). A tap opens the rest:
+     entry, value, share, and each level with how far the price is from it. A stock that reached a level is marked on its line. */
+  var OPEN_HOLD = {};   // screen only, never saved
+  var HOLD_HEAD = '<div class="fb-hr fb-hold-head"><span></span><span>מחיר</span><span>היום</span><span>סך הכול</span><i></i></div>';
   function holdRowFn(f, ib){
-    var P = planEd(f), stocks = planStocks(f), none = '<span class="fb-no">—</span>';
-    var price = function(n, cls){
-      if(n==null || isNaN(n)) return none;
-      var d = n < 100 ? 2 : 0;
-      return '<span class="'+(cls||'')+'" dir="ltr">'+Number(n).toLocaleString('en-US',{minimumFractionDigits:d, maximumFractionDigits:d})+'</span>'; };
+    var P = planEd(f), stocks = planStocks(f), MARK = {exit:'יציאה', review:'בדיקה', target:'מכירה'};
+    var num = function(n, cur){
+      if(n==null || isNaN(n)) return '—';
+      var d = n < 1000 ? 2 : 0;
+      return (cur||'')+Number(n).toLocaleString('en-US',{minimumFractionDigits:d, maximumFractionDigits:d}); };
     return function(h, total){
-      var x = h.tk ? stocks.find(function(y){ return y.ticker===h.tk; }) : null, k = 'i:'+h.tk+':';
-      var lv = x ? {target:P.val(k+'sellTarget', x.sellTarget), review:P.val(k+'review', x.review), exit:P.val(k+'exit', x.exit)} : {};
-      var mark = CT().priceMark(h.price, lv), gap = CT().levelGap(h.price, lv.target);
-      var level = function(n, red){ return x ? '<span'+(red ? ' class="down"' : '')+'>'+P.ed(k+n, x[n], 'ltr')+'</span>' : none; };
-      var nm = h.tk || h.short || h.name.replace(/^(קרן מחקה מדד|ETF מחקה מדד) /,'').replace(/ — .*$/,'');
-      return '<div class="fb-hr"><b'+(x ? '' : ' class="two"')+' title="'+esc(h.name)+'"><span>'+esc(nm)+'</span></b>'
-        + pctHTML(h.gain,1) + pctHTML(h.day!=null && Math.abs(h.day)<0.05 ? 0 : h.day,1)
-        + (total && h.v!=null ? '<span dir="ltr">'+(h.v/total*100).toFixed(0)+'%</span>' : none)
-        + (gap==null ? none : '<span dir="ltr">'+(gap<0?'−':'+')+Math.abs(gap).toFixed(0)+'%</span>')
-        + (x ? level('review', mark==='review' || mark==='exit') : '')
-        + price(h.avg) + price(h.price, h.avg!=null && h.price!=null ? (h.price<h.avg ? 'down' : 'up') : '')
-        + level('exit', mark==='exit') + level('sellTarget')+'</div>';
+      var x = h.tk ? stocks.find(function(y){ return y.ticker===h.tk; }) : null, k = 'i:'+h.tk+':', levels = '', mark = null;
+      if(x){
+        var lv = {target:P.val(k+'sellTarget', x.sellTarget), review:P.val(k+'review', x.review), exit:P.val(k+'exit', x.exit)};
+        mark = CT().priceMark(h.price, lv);
+        levels = '<div class="fb-hd-l">'+[['target','sellTarget'],['review','review'],['exit','exit']].map(function(l){
+          var gap = CT().levelGap(h.price, lv[l[0]]), hit = mark===l[0] || (mark==='exit' && l[0]==='review');
+          return '<div'+(hit ? ' class="hit"' : '')+'><span>'+MARK[l[0]]+'</span>'+P.ed(k+l[1], x[l[1]], 'ltr')
+            + '<b dir="'+(hit ? 'rtl' : 'ltr')+'">'+(gap==null ? '' : hit ? 'הגיע' : (gap<0?'−':'+')+Math.abs(gap).toFixed(0)+'%')+'</b></div>'; }).join('')+'</div>';
+      }
+      var fact = function(label, v){ return v ? '<div><span>'+label+'</span><b>'+v+'</b></div>' : ''; };
+      var nm = h.tk || h.short || h.name.replace(/^(קרן מחקה מדד|ETF מחקה מדד) /,'').replace(/ — .*$/,''), id = h.tk || h.name;
+      return '<details class="fb-hold-row" data-hold="'+esc(id)+'"'+(OPEN_HOLD[id] ? ' open' : '')+'><summary class="fb-hr"><b>'+esc(nm)+(mark ? '<em>'+MARK[mark]+'</em>' : '')+'</b>'
+        + '<span dir="ltr">'+num(h.price, h.cur)+'</span>'
+        + pctHTML(h.day!=null && Math.abs(h.day)<0.05 ? 0 : h.day,1) + pctHTML(h.gain,1)+'<i></i></summary>'
+        + '<div class="fb-hd"><div class="fb-hd-f">'
+        + fact('כניסה', h.avg!=null ? '<span dir="ltr">'+num(h.avg, h.cur)+'</span>' : '')
+        + fact('רווח', h.gain!=null && h.v!=null ? signedK(gainIlsOf(h.v, h.gain)) : '')
+        + fact('שווי', h.v!=null ? fmtK(h.v) : '')
+        + fact('מהתיק', total && h.v!=null ? '<span dir="ltr">'+(h.v/total*100).toFixed(0)+'%</span>' : '')
+        + '</div>'+levels+(x && x.nextReport ? '<div class="fb-hd-r">דוח '+esc(x.nextReport)+'</div>' : '')+'</div></details>';
     };
   }
 
@@ -3285,6 +3291,9 @@
         inp.addEventListener('keydown', function(e){ if(e.key==='Enter'){ doAddDebt(); } });
       });
     }
+    document.querySelectorAll('[data-hold]').forEach(function(el){
+      el.addEventListener('toggle', function(){ OPEN_HOLD[el.getAttribute('data-hold')] = el.open; });
+    });
     document.querySelectorAll('[data-debtrow]').forEach(function(el){
       el.addEventListener('toggle', function(){ OPEN_DEBTS[el.getAttribute('data-debtrow')] = el.open; });
     });

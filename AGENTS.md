@@ -65,7 +65,7 @@ with a white box inside. What is long or rarely needed is folded (`foldAttr(key)
 and drag handles and ✕ marks appear only after "עריכה" (`editBtn`). No stars, no "how to use" texts anywhere, no explanations under headings, no loud red.
 The finance page is the exception to folding (Shahar, 23.12.2026): everything there is always open, each range appears once,
 and there is no prose or principles, only what there is and the planned actions (`financePlanHTML`).
-The price levels of a stock are part of its row in the portfolio (`holdRowFn`): every paper has the same two lines, five columns, one font size.
+The price levels of a stock are part of its row in the portfolio (`holdRowFn`): one line per paper (price, today, total), and a tap opens the rest. This is the only fold on the page.
 
 ## Changing a screen: the steps
 1. `cd ~/dashboard && git pull`
