@@ -1252,37 +1252,30 @@
     var box = function(label, n, p){ return '<div><span>'+label+'</span>'+pctHTML(p)+amtHTML(n)+'</div>'; };
     return '<div class="fb-two">'+box('סך הכול', gain, gainPct)+box('היום', day, dayPct)+'</div>';
   }
-  /* The portfolio: one line per paper with what is looked at daily (price, today, total). A tap opens the rest:
-     entry, value, share, and each level with how far the price is from it. A stock that reached a level is marked on its line. */
+  /* The portfolio: one line per paper with four numbers (price, today, total, share of the portfolio).
+     A tap opens five equal cells: what it was bought at, the gain in money, and the sell, review and exit prices.
+     A level the price has reached is red. */
   var OPEN_HOLD = {};   // screen only, never saved
-  var HOLD_HEAD = '<div class="fb-hr fb-hold-head"><span></span><span>מחיר</span><span>היום</span><span>סך הכול</span><i></i></div>';
+  var HOLD_HEAD = '<div class="fb-hr fb-hold-head"><span></span><span>מחיר</span><span>היום</span><span>סך הכול</span><span>מהתיק</span><i></i></div>';
   function holdRowFn(f, ib){
-    var P = planEd(f), stocks = planStocks(f), MARK = {exit:'יציאה', review:'בדיקה', target:'מכירה'};
+    var P = planEd(f), stocks = planStocks(f), none = '<span class="fb-no">—</span>';
     var num = function(n, cur){
-      if(n==null || isNaN(n)) return '—';
-      var d = n < 1000 ? 2 : 0;
-      return (cur||'')+Number(n).toLocaleString('en-US',{minimumFractionDigits:d, maximumFractionDigits:d}); };
+      if(n==null || isNaN(n)) return none;
+      return '<span dir="ltr">'+(cur||'')+Number(n).toLocaleString('en-US',{maximumFractionDigits: n < 100 ? 2 : (n < 1000 ? 1 : 0)})+'</span>'; };
     return function(h, total){
-      var x = h.tk ? stocks.find(function(y){ return y.ticker===h.tk; }) : null, k = 'i:'+h.tk+':', levels = '', mark = null;
-      if(x){
-        var lv = {target:P.val(k+'sellTarget', x.sellTarget), review:P.val(k+'review', x.review), exit:P.val(k+'exit', x.exit)};
-        mark = CT().priceMark(h.price, lv);
-        levels = '<div class="fb-hd-l">'+[['target','sellTarget'],['review','review'],['exit','exit']].map(function(l){
-          var gap = CT().levelGap(h.price, lv[l[0]]), hit = mark===l[0] || (mark==='exit' && l[0]==='review');
-          return '<div'+(hit ? ' class="hit"' : '')+'><span>'+MARK[l[0]]+'</span>'+P.ed(k+l[1], x[l[1]], 'ltr')
-            + '<b dir="'+(hit ? 'rtl' : 'ltr')+'">'+(gap==null ? '' : hit ? 'הגיע' : (gap<0?'−':'+')+Math.abs(gap).toFixed(0)+'%')+'</b></div>'; }).join('')+'</div>';
-      }
-      var fact = function(label, v){ return v ? '<div><span>'+label+'</span><b>'+v+'</b></div>' : ''; };
+      var x = h.tk ? stocks.find(function(y){ return y.ticker===h.tk; }) : null, k = 'i:'+h.tk+':';
+      var lv = x ? {target:P.val(k+'sellTarget', x.sellTarget), review:P.val(k+'review', x.review), exit:P.val(k+'exit', x.exit)} : {};
+      var mark = CT().priceMark(h.price, lv);
+      var cell = function(label, v, hit){ return '<div'+(hit ? ' class="hit"' : '')+'><small>'+label+'</small>'+v+'</div>'; };
+      var level = function(n){ return x ? P.ed(k+n, x[n], 'ltr') : none; };
       var nm = h.tk || h.short || h.name.replace(/^(קרן מחקה מדד|ETF מחקה מדד) /,'').replace(/ — .*$/,''), id = h.tk || h.name;
-      return '<details class="fb-hold-row" data-hold="'+esc(id)+'"'+(OPEN_HOLD[id] ? ' open' : '')+'><summary class="fb-hr"><b>'+esc(nm)+(mark ? '<em>'+MARK[mark]+'</em>' : '')+'</b>'
-        + '<span dir="ltr">'+num(h.price, h.cur)+'</span>'
-        + pctHTML(h.day!=null && Math.abs(h.day)<0.05 ? 0 : h.day,1) + pctHTML(h.gain,1)+'<i></i></summary>'
-        + '<div class="fb-hd"><div class="fb-hd-f">'
-        + fact('כניסה', h.avg!=null ? '<span dir="ltr">'+num(h.avg, h.cur)+'</span>' : '')
-        + fact('רווח', h.gain!=null && h.v!=null ? signedK(gainIlsOf(h.v, h.gain)) : '')
-        + fact('שווי', h.v!=null ? fmtK(h.v) : '')
-        + fact('מהתיק', total && h.v!=null ? '<span dir="ltr">'+(h.v/total*100).toFixed(0)+'%</span>' : '')
-        + '</div>'+levels+(x && x.nextReport ? '<div class="fb-hd-r">דוח '+esc(x.nextReport)+'</div>' : '')+'</div></details>';
+      return '<details class="fb-hold-row" data-hold="'+esc(id)+'"'+(OPEN_HOLD[id] ? ' open' : '')+'><summary class="fb-hr"><b>'+esc(nm)+'</b>'
+        + num(h.price, h.cur) + pctHTML(h.day!=null && Math.abs(h.day)<0.05 ? 0 : h.day,1) + pctHTML(h.gain,1)
+        + (total && h.v!=null ? '<span dir="ltr">'+(h.v/total*100).toFixed(0)+'%</span>' : none)+'<i></i></summary>'
+        + '<div class="fb-hd">'
+        + cell('קנייה', num(h.avg)) + cell('רווח', h.gain!=null && h.v!=null ? signedK(gainIlsOf(h.v, h.gain)) : none)
+        + cell('מכירה', level('sellTarget'), mark==='target') + cell('בדיקה', level('review'), mark==='review' || mark==='exit') + cell('יציאה', level('exit'), mark==='exit')
+        + '</div></details>';
     };
   }
 
