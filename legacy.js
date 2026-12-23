@@ -1252,11 +1252,11 @@
     var box = function(label, n, p){ return '<div><span>'+label+'</span>'+pctHTML(p)+amtHTML(n)+'</div>'; };
     return '<div class="fb-two">'+box('סך הכול', gain, gainPct)+box('היום', day, dayPct)+'</div>';
   }
-  /* The portfolio: one line per paper with four numbers (price, today, total, share of the portfolio).
+  /* The portfolio: one line per paper with five numbers (today, total, price, money in it, share of the portfolio).
      A tap opens five equal cells: what it was bought at, the gain in money, and the sell, review and exit prices.
      A level the price has reached is red. */
   var OPEN_HOLD = {};   // screen only, never saved
-  var HOLD_HEAD = '<div class="fb-hr fb-hold-head"><span></span><span>מחיר</span><span>היום</span><span>סך הכול</span><span>מהתיק</span><i></i></div>';
+  var HOLD_HEAD = '<div class="fb-hr fb-hold-head"><span></span><span>היום</span><span>סה״כ</span><span>מחיר</span><span>שווי</span><span>מהתיק</span></div>';
   function holdRowFn(f, ib){
     var P = planEd(f), stocks = planStocks(f), none = '<span class="fb-no">—</span>';
     var num = function(n, cur){
@@ -1270,8 +1270,8 @@
       var level = function(n){ return x ? P.ed(k+n, x[n], 'ltr') : none; };
       var nm = h.tk || h.short || h.name.replace(/^(קרן מחקה מדד|ETF מחקה מדד) /,'').replace(/ — .*$/,''), id = h.tk || h.name;
       return '<details class="fb-hold-row" data-hold="'+esc(id)+'"'+(OPEN_HOLD[id] ? ' open' : '')+'><summary class="fb-hr"><b>'+esc(nm)+'</b>'
-        + num(h.price, h.cur) + pctHTML(h.day!=null && Math.abs(h.day)<0.05 ? 0 : h.day,1) + pctHTML(h.gain,1)
-        + (total && h.v!=null ? '<span dir="ltr">'+(h.v/total*100).toFixed(0)+'%</span>' : none)+'<i></i></summary>'
+        + pctHTML(h.day!=null && Math.abs(h.day)<0.05 ? 0 : h.day,1) + pctHTML(h.gain,1) + num(h.price) + (h.v!=null ? fmtK(h.v) : none)
+        + (total && h.v!=null ? '<span dir="ltr">'+(h.v/total*100).toFixed(0)+'%</span>' : none)+'</summary>'
         + '<div class="fb-hd">'
         + cell('קנייה', num(h.avg)) + cell('רווח', h.gain!=null && h.v!=null ? signedK(gainIlsOf(h.v, h.gain)) : none)
         + cell('מכירה', level('sellTarget'), mark==='target') + cell('בדיקה', level('review'), mark==='review' || mark==='exit') + cell('יציאה', level('exit'), mark==='exit')

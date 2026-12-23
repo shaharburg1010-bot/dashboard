@@ -245,14 +245,14 @@
 .fb-two .fb-pct { font-size: 22px; font-weight: 700; } .fb-two .fb-sec-amt { font-size: 15px; margin: 0; text-align: right; }
 .fb-none { color: var(--text-muted); font-size: 16px; }
 /* the portfolio: one line per paper, a tap opens five cells */
-.fb-hr { display: grid; grid-template-columns: minmax(0,1.35fr) 1.2fr 1fr 1.1fr .8fr 9px; gap: 4px; align-items: center; min-height: 52px; font-size: 15px; font-variant-numeric: tabular-nums; list-style: none; }
+@media (max-width: 600px) { .fb-hold { margin-inline: -4px; } }
+.fb-hr { display: grid; grid-template-columns: minmax(0,1.5fr) 1.1fr 1.15fr 1.1fr .95fr .85fr; gap: 3px; align-items: center; min-height: 52px; font-size: 15px; font-variant-numeric: tabular-nums; list-style: none; }
 summary.fb-hr { cursor: pointer; } .fb-hr::-webkit-details-marker { display: none; }
 .fb-hr > span { text-align: center; white-space: nowrap; font-weight: 500; }
 .fb-hr > b { font-weight: 700; line-height: 1.25; padding: 6px 0; min-width: 0; }
-.fb-hr > i { width: 7px; height: 7px; border: solid var(--text-muted); border-width: 0 1.6px 1.6px 0; transform: rotate(45deg); opacity: .6; justify-self: end; margin-top: -4px; }
-.fb-hold-row[open] .fb-hr > i { transform: rotate(-135deg); margin-top: 4px; }
+.fb-hr .fb-pct { font-weight: 500; }
 .fb-hold-row { border-top: 1px solid var(--border); }
-.fb-hold-head { min-height: 0; padding: 8px 0 6px; font-size: 13px; color: var(--text-muted); } .fb-hold-head > span { font-weight: 400; } .fb-hold-head > i { visibility: hidden; }
+.fb-hold-head { min-height: 0; padding: 8px 0 6px; font-size: 13px; color: var(--text-muted); } .fb-hold-head > span { font-weight: 400; }
 .fb-hold-h { font-size: 15px; font-weight: 600; margin: 18px 0 0; }
 .fb-hd { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 4px; background: var(--t); border-radius: 14px; padding: 10px 6px 11px; margin-bottom: 12px; font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; }
 .fb-hd small { display: block; font-size: 13px; font-weight: 400; color: var(--text-muted); margin-bottom: 2px; }
