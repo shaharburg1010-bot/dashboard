@@ -1044,14 +1044,6 @@
     if(price!=null && gainPct!=null && gainPct>-100) return price/(1+gainPct/100);
     return null;
   }
-  function avgCostHTML(h){
-    if(h.avg==null) return '<span class="fb-dim">—</span>';
-    var f = function(n){ return h.cur + Number(n).toLocaleString('en-US',{minimumFractionDigits:2, maximumFractionDigits:2}); };
-    // Only what was actually paid. The bank's tax-adjusted cost is not shown (23.11.2026): for papers
-    // moved from Interactive Brokers it looks wrong (recorded at a rate above 4) until the bank fixes it.
-    return '<span dir="ltr">'+f(h.avg)+'</span>'+(h.price!=null ? '<small dir="ltr">נוכחי '+f(h.price)+'</small>' : '');
-  }
-
   function financePageHTML(state){
     var f = state.finance || {};
     var lt = f.longTerm || {}, sm = f.shortMedium || {}, re = f.realEstate, pl = f.plan;
@@ -1111,35 +1103,29 @@
     var stG = gainAgg(stItems.map(function(x){ return {v:x.value||0, gainPct:x.gainPct, changePct:dayChg(x)}; }), 'v');
     var stDayIls = stG.dailyIls;
     var stHasGain = stItems.some(function(x){ return x.gainPct!=null; });
-    // same columns as the securities table; weight is the share of the short range, as a percent only (no bar)
+    var rowHTML = holdRowFn(f, ib);
     var stRows = stItems.slice().sort(function(a,b){ return (b.value||0)-(a.value||0); }).map(function(x){
-      var w = stV ? (x.value||0)/stV*100 : 0;
-      var sh = {cur:'', price:x.price, avg:avgCostOf(null, x.price, x.gainPct)};
-      return '<tr><td class="fb-h-name"><b>'+esc(x.label||'')+'</b><span>'+(x.units!=null?Number(x.units).toLocaleString('en-US')+' יח׳':'ישראל')+'</span></td>'
-        + '<td class="fb-h-pct fb-h-w"><span dir="ltr">'+w.toFixed(0)+'%</span></td>'
-        + '<td class="fb-h-v">'+fmtK(x.value||0)+'</td><td class="fb-h-avg">'+avgCostHTML(sh)+'</td><td class="fb-h-p">'+pctHTML(x.gainPct,1)+'</td><td class="fb-h-p">'+signedK(gainIlsOf(x.value||0, x.gainPct))+'</td><td class="fb-h-p fb-dim">'+pctHTML(dayChg(x))+'</td></tr>';
+      return rowHTML({name:x.label||'', v:x.value||0, gain:x.gainPct, day:dayChg(x), cur:'', price:x.price, avg:avgCostOf(null, x.price, x.gainPct)}, stV);
     }).join('');
     html += fbTile('fb-span12', 'טווח קצר · כספית ואג״ח',
         '<div class="fb-sec-top"><div class="fb-sec-n"><span class="fb-money" dir="ltr">₪'+Math.round(shortV).toLocaleString('en-US')+'</span></div>'
-      + (stItems.length ? '<div class="fb-sec-stats"><div><div class="fb-kpi-sub">מאז קנייה</div>'+amtHTML(stHasGain ? stG.gain : null)+pctHTML(stHasGain ? stG.gainPct : null)+'</div><div><div class="fb-kpi-sub">היום</div>'+amtHTML(stDayIls)+pctHTML(stG.dailyPct)+'</div></div>' : '')
-      + '</div>'
-      + (stRows ? '<div class="fb-table-wrap"><table class="fb-table fb-holdings"><thead><tr><th>נייר</th><th>משקל</th><th>שווי</th><th>מחיר ממוצע</th><th>מאז קנייה</th><th>רווח ₪</th><th>יומי</th></tr></thead><tbody>'+stRows+'</tbody></table></div>'
+      + '</div>' + (stItems.length ? twoStats(stHasGain ? stG.gain : null, stHasGain ? stG.gainPct : null, stDayIls, stG.dailyPct) : '')
+      + (stRows ? '<div class="fb-hold">'+HOLD_HEAD+stRows+'</div>'
                 : '<div class="fb-kpi-sub">אין פירוט ניירות</div>'),
         st.asOf ? '<span class="fb-title-note">נכון ל-'+esc(st.asOf)+'</span>' : '');
     // ===== Medium range = all securities at the bank, with every holding
-    var hRows = hold.slice().sort(function(a,b){ return b.v-a.v; }).map(function(h){
-      var w = secV ? h.v/secV*100 : 0;
-      var color = h.tk ? (FB_TICKER[h.tk]||FB.blue) : FB.blue;
-      return '<tr><td class="fb-h-name"><b>'+esc(h.tk || h.short || h.name.replace(/^(קרן מחקה מדד|ETF מחקה מדד) /,'').replace(/ — .*$/,''))+'</b><span>'+esc(h.tk ? h.name : 'ישראל')+'</span></td>'
-        + '<td class="fb-h-w"><div class="fb-bar"><i style="width:'+w.toFixed(1)+'%;background:'+color+'"></i></div><span dir="ltr">'+w.toFixed(0)+'%</span></td>'
-        + '<td class="fb-h-v">'+fmtK(h.v)+'</td><td class="fb-h-avg">'+avgCostHTML(h)+'</td><td class="fb-h-p">'+pctHTML(h.gain,1)+'</td><td class="fb-h-p">'+signedK(gainIlsOf(h.v, h.gain))+'</td><td class="fb-h-p fb-dim">'+pctHTML(h.day)+'</td></tr>';
-    }).join('');
+    var hRows = hold.slice().sort(function(a,b){ return b.v-a.v; }).map(function(h){ return rowHTML(h, secV); }).join('');
+    // stocks followed in the plan that are not held
+    var held = hold.map(function(h){ return h.tk; });
+    var others = planStocks(f).filter(function(x){ return held.indexOf(x.ticker) < 0; }).map(function(x){
+      return rowHTML({name:x.ticker, tk:x.ticker, v:null, cur:'$', price:(f.watchPrices && f.watchPrices[x.ticker] || {}).price}, 0); }).join('');
     var checkedAt = sm.pricesUpdatedAt ? new Date(sm.pricesUpdatedAt).toLocaleString('he-IL',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'}) : '';
     html += fbTile('fb-span12', 'טווח בינוני · ניירות ערך',
         '<div class="fb-sec-top"><div class="fb-sec-n"><span class="fb-money" dir="ltr">₪'+Math.round(secV).toLocaleString('en-US')+'</span></div>'
-      + '<div class="fb-sec-stats"><div><div class="fb-kpi-sub">מאז קנייה</div>'+amtHTML(g.gain)+pctHTML(g.gainPct)+'</div><div><div class="fb-kpi-sub">היום</div>'+amtHTML(dayIls)+pctHTML(g.dailyPct)+'</div></div></div>'
+      + '</div>' + twoStats(g.gain, g.gainPct, dayIls, g.dailyPct)
       + '<div class="fb-kpi-sub">בישראל '+fmtK(ilV)+' · בחו״ל '+fmtK(secV-ilV)+'</div>'
-      + '<div class="fb-table-wrap"><table class="fb-table fb-holdings"><thead><tr><th>נייר</th><th>משקל</th><th>שווי</th><th>מחיר ממוצע</th><th>מאז קנייה</th><th>רווח ₪</th><th>יומי</th></tr></thead><tbody>'+hRows+'</tbody></table></div>'
+      + '<div class="fb-hold">'+HOLD_HEAD+hRows+'</div>'
+      + (others ? '<h4 class="fb-hold-h">במעקב, לא בתיק</h4><div class="fb-hold">'+others+'</div>' : '')
       + ((sm.pricesMissing||[]).length ? '<div class="fb-rule fb-warn">המחיר לא התעדכן בבדיקה האחרונה: '+esc(sm.pricesMissing.map(function(n){ return String(n).replace(/^(קרן מחקה מדד|ETF מחקה מדד) /,'').replace(/ — .*$/,''); }).join(', '))+'. השווי שלהם לפי המחיר האחרון שנקלט.</div>' : ''),
       checkedAt ? '<span class="fb-title-note">נכון ל-'+esc(checkedAt.split(',')[0])+'</span>' : '');
 
@@ -1155,7 +1141,7 @@
     html += fbTile('fb-span12', 'טווח ארוך · קופות וחסכון',
         '<div class="fb-sec-top"><div class="fb-sec-n"><span class="fb-money" dir="ltr">₪'+Math.round(longV).toLocaleString('en-US')+'</span></div>'
       + '<div class="fb-sec-stats"><div><div class="fb-kpi-sub">בשנה האחרונה</div>'+pctHTML(fundsY1, 1)+'</div></div></div>' + fRows);
-    html += financePlanHTML(f, ib);
+    html += financePlanHTML(f);
 
     // ===== Row 4: real estate, insurance, loan
     if(re){
@@ -1246,26 +1232,65 @@
   function meStore(){ if(!STATE.finance) STATE.finance = {}; if(!STATE.finance.manualEdits) STATE.finance.manualEdits = {}; STATE.finance.manualEdits.at = meToday(); return STATE.finance.manualEdits; }
   function meApply(){ if(window.__DASH__.applyManual) STATE = window.__DASH__.applyManual(STATE); scheduleSave(); }
 
-  /* What comes next: open actions, the monthly amounts, and the price levels of each stock. Numbers only.
-     A value Shahar changes in place is kept in finance.planEdits and shown over the file's value until the
-     finance agent copies it into the vault and clears it. */
-  function financePlanHTML(f, ib){
+  /* The plan's values are edited in place: a value Shahar changes is kept in finance.planEdits and shown over
+     the file's value until the finance agent copies it into the vault and clears it. */
+  function planEd(f){
+    var pe = f.planEdits || {}, has = function(k){ return Object.prototype.hasOwnProperty.call(pe, k); };
+    return { has:has, none:planNone, val:function(k, v){ return has(k) ? pe[k] : v; }, ed:function(key, v, dir){
+      var val = has(key) ? pe[key] : v;
+      return '<span class="inline-edit fb-ed'+(has(key)?' fb-edited':'')+'" contenteditable="plaintext-only" dir="'+(dir||'rtl')+'" spellcheck="false" data-inline="planedit" data-pk="'+esc(key)+'" data-ph="—">'+(planNone(val)?'':esc(String(val)))+'</span>';
+    } };
+  }
+  function planNone(v){ return v==null || v==='' || v==='-'; }
+  function planStocks(f){
+    var pl = f.plan || {};
+    return ((pl.investments && pl.investments.items) || []).filter(function(x){ return x && x.ticker; });
+  }
+
+  // Gain since purchase and today, always side by side
+  function twoStats(gain, gainPct, day, dayPct){
+    var box = function(label, n, p){ return '<div><span>'+label+'</span>'+pctHTML(p)+amtHTML(n)+'</div>'; };
+    return '<div class="fb-two">'+box('סך הכול', gain, gainPct)+box('היום', day, dayPct)+'</div>';
+  }
+  var HOLD_HEAD = '<div class="fb-hr-t fb-hold-head"><span></span><span>שווי</span><span>רווח</span><span>היום</span></div>';
+  /* One paper: value, gain and today; a stock in the plan also gets its levels, each with the distance from today's price. */
+  function holdRowFn(f, ib){
+    var P = planEd(f), stocks = planStocks(f), MARK = {exit:'הגיע ליציאה', review:'הגיע לבדיקה', target:'הגיע ליעד'};
+    var price = function(n, cur){ return '<span dir="ltr">'+cur+Number(n).toLocaleString('en-US',{maximumFractionDigits: n<1000 ? 2 : 0})+'</span>'; };
+    return function(h, total){
+      var x = h.tk ? stocks.find(function(y){ return y.ticker===h.tk; }) : null, k = 'i:'+h.tk+':', levels = '', mark = null;
+      if(x){
+        var lv = {target:P.val(k+'sellTarget', x.sellTarget), review:P.val(k+'review', x.review), exit:P.val(k+'exit', x.exit)};
+        mark = CT().priceMark(h.price, lv);
+        levels = '<div class="fb-hr-l">'+[['target','sellTarget','יעד'],['review','review','בדיקה'],['exit','exit','יציאה']].map(function(l){
+          var gap = CT().levelGap(h.price, lv[l[0]]);
+          return '<div class="'+l[0]+(mark===l[0]?' on':'')+'"><small>'+l[2]+'</small>'+P.ed(k+l[1], x[l[1]], 'ltr')
+            + (gap==null ? '' : mark===l[0] || (mark==='exit' && l[0]==='review') ? '<b>עבר</b>' : '<b dir="ltr">'+(gap>0?'+':(gap<0?'−':''))+Math.abs(gap).toFixed(0)+'%</b>')+'</div>'; }).join('')+'</div>';
+      }
+      var sub = [];
+      if(h.price!=null) sub.push('מחיר '+price(h.price, h.cur));
+      if(h.avg!=null) sub.push('קנייה '+price(h.avg, h.cur));
+      if(total) sub.push('<span dir="ltr">'+(h.v/total*100).toFixed(0)+'%</span> מהתיק');
+      if(x && x.nextReport) sub.push('דוח '+esc(x.nextReport));
+      var nm = h.tk || h.short || h.name.replace(/^(קרן מחקה מדד|ETF מחקה מדד) /,'').replace(/ — .*$/,'');
+      return '<div class="fb-hr"><div class="fb-hr-t"><b>'+esc(nm)+'</b>'
+        + (h.v==null ? '' : '<span>'+fmtK(h.v)+'</span><span>'+pctHTML(h.gain,1)+signedK(gainIlsOf(h.v, h.gain))+'</span><span>'+pctHTML(h.day, Math.abs(h.day)<0.05 ? 2 : 1)+'</span>')+'</div>'
+        + '<div class="fb-hr-s">'+(mark ? '<em class="'+mark+'">'+MARK[mark]+'</em>' : '')+sub.map(function(t){ return '<span>'+t+'</span>'; }).join(' · ')+'</div>'+levels+'</div>';
+    };
+  }
+
+  /* What comes next: only actions that are really planned, each with its amount, and the monthly amounts. */
+  function financePlanHTML(f){
     var pl = f.plan;
     if(!pl) return '';
-    var pe = f.planEdits || {}, has = function(k){ return Object.prototype.hasOwnProperty.call(pe, k); };
-    var none = function(v){ return v==null || v==='' || v==='-'; };
-    var ed = function(key, v, dir){
-      var val = has(key) ? pe[key] : v;
-      return '<span class="inline-edit fb-ed'+(has(key)?' fb-edited':'')+'" contenteditable="plaintext-only" dir="'+(dir||'rtl')+'" spellcheck="false" data-inline="planedit" data-pk="'+esc(key)+'" data-ph="—">'+(none(val)?'':esc(String(val)))+'</span>';
-    };
+    var P = planEd(f), has = P.has, none = P.none, ed = P.ed, stocks = planStocks(f);
     // an open action: what, and only the fields that have a value
     var act = function(name, side, key, fields){
       return '<div class="fb-next"><div class="fb-next-t"><b>'+esc(name)+'</b><span class="'+(/מכיר|sell/i.test(side)?'down':'up')+'">'+esc(side)+'</span></div><div class="fb-next-f">'
         + fields.filter(function(x){ return !none(x[2]) || has(key+x[0]); }).map(function(x){ return '<span><small>'+x[1]+'</small>'+ed(key+x[0], x[2], x[3])+'</span>'; }).join('')+'</div></div>';
     };
-    var stocks = ((pl.investments && pl.investments.items) || []).filter(function(x){ return x && x.ticker; });
     var acts = (pl.actions || []).map(function(x, i){
-      return act(x.item||x.ticker||'', x.side||'', 'a:'+(x.id || x.item || i)+':', [['units','כמות',x.units,'ltr'],['limit','מחיר',x.limit],['amount','סכום',x.amount,'ltr'],['maxPrice','מקסימום',x.maxPrice,'ltr'],['sellTarget','יעד',x.sellTarget,'ltr'],['exitReview','יציאה / בדיקה',x.exitReview,'ltr'],['until','מתי',x.until]]);
+      return act(x.item||x.ticker||'', x.side||'', 'a:'+(x.id || x.item || i)+':', [['amount','סכום',x.amount,'ltr'],['units','כמות',x.units,'ltr'],['limit','מחיר',x.limit],['maxPrice','מקסימום',x.maxPrice,'ltr'],['sellTarget','יעד',x.sellTarget,'ltr'],['exitReview','יציאה / בדיקה',x.exitReview,'ltr'],['until','מתי',x.until]]);
     }).concat(stocks.filter(function(x){ return !none(x.secondLimit) && x.secondShares!==0; }).map(function(x){
       return act(x.ticker, 'קנייה, חצי שני', 'i:'+x.ticker+':', [['secondShares','כמות',x.secondShares,'ltr'],['secondLimit','מחיר',x.secondLimit,'ltr'],['amount','סכום',x.amount,'ltr'],['maxPrice','מקסימום',x.maxPrice,'ltr'],['until','מתי',x.when]]);
     })).concat((pl.pendingOrders || []).map(function(x){
@@ -1277,22 +1302,9 @@
     var sh = pl.short || pl.shortChannel;
     if(sh && sh.monthly) month.push(['לטווח הקצר', sh.monthly]);
 
-    var watch = f.watchPrices || {}, MARK = {exit:'הגיע ליציאה', review:'הגיע לבדיקה', target:'הגיע ליעד'};
-    var priceOf = function(tk){
-      var h = (ib.holdings||[]).find(function(y){ return y.ticker===tk; });
-      return h && h.price!=null ? h.price : (watch[tk] ? watch[tk].price : null);
-    };
-    var rows = stocks.map(function(x){
-      var k = 'i:'+x.ticker+':', now = priceOf(x.ticker), v = function(n){ return has(k+n) ? pe[k+n] : x[n]; };
-      var mark = CT().priceMark(now, {target:v('sellTarget'), review:v('review'), exit:v('exit')});
-      return '<tr><td class="fb-lv-n"><b>'+esc(x.ticker)+'</b>'+(mark ? '<em class="'+mark+'">'+MARK[mark]+'</em>' : '')+(x.nextReport ? '<small>דוח '+esc(x.nextReport)+'</small>' : '')+'</td>'
-        + '<td class="fb-lv-now" dir="ltr">'+(now==null ? '—' : Number(now).toLocaleString('en-US',{maximumFractionDigits: now<100 ? 1 : 0}))+'</td>'
-        + ['sellTarget','review','exit'].map(function(n){ return '<td dir="ltr">'+ed(k+n, x[n], 'ltr')+'</td>'; }).join('')+'</tr>';
-    }).join('');
-    return fbTile('fb-span12 fb-plan2', 'התכנון קדימה',
-        (acts.length ? '<h4>פעולות פתוחות</h4>'+acts.join('') : '')
-      + (month.length ? '<h4>כל חודש</h4><div class="fb-month">'+month.map(function(m){ return '<div><span>'+m[0]+'</span><b>'+spMoney(m[1])+'</b></div>'; }).join('')+'</div>' : '')
-      + (rows ? '<h4>מניות, במחיר למניה בדולר</h4><table class="fb-lv"><thead><tr><th></th><th>עכשיו</th><th>יעד</th><th>בדיקה</th><th>יציאה</th></tr></thead><tbody>'+rows+'</tbody></table>' : ''),
+    return fbTile('fb-span12 fb-plan2', 'פעולות קדימה',
+        (acts.length ? acts.join('') : '<div class="fb-next fb-none">אין פעולה מתוכננת</div>')
+      + (month.length ? '<h4>כל חודש</h4><div class="fb-month">'+month.map(function(m){ return '<div><span>'+m[0]+'</span><b>'+spMoney(m[1])+'</b></div>'; }).join('')+'</div>' : ''),
       pl.asOf ? '<span class="fb-title-note">עודכן '+esc(pl.asOf)+'</span>' : '');
   }
 

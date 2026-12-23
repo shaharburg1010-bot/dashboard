@@ -62,12 +62,7 @@
 .fb-table td[dir="ltr"] { text-align: right; }
 .fb-h-name b { display: block; font-family: 'Heebo', sans-serif; font-weight: 600; font-size: 14px; }
 .fb-h-name span { display: block; color: var(--fb-muted); font-size: 12px; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fb-h-w { width: 96px; } .fb-h-w > span { font-family: 'Heebo', sans-serif; font-size: 12px; color: var(--fb-muted); }
-.fb-h-w .fb-bar { display: inline-block; width: 52px; vertical-align: middle; margin-left: 6px; }
-.fb-h-v, .fb-h-p { white-space: nowrap; }
-.fb-h-pct { white-space: nowrap; font-family: 'Heebo', sans-serif; font-size: 12px; color: var(--fb-muted); }
-.fb-h-avg { white-space: nowrap; font-family: 'Heebo', sans-serif; }
-.fb-h-avg small { display: block; color: var(--fb-muted); font-size: 11px; }
+.fb-h-v { white-space: nowrap; }
 .fb-cash td { color: var(--fb-muted); }
 .fb-bar { height: 7px; border-radius: 999px; background: var(--fb-track); overflow: hidden; }
 .fb-bar i { display: block; height: 100%; border-radius: 999px; }
@@ -110,15 +105,7 @@
   .fb-big { font-size: 46px; }
   .fb-kpi { min-height: 112px; }
   .fb-kpi-n, .fb-big2 { font-size: 23px; }
-  .fb-h-w { display: none; } .fb-holdings th:nth-child(2) { display: none; }
   .fb-h-name span { max-width: 120px; }
-  /* Phone: holdings show the ticker only, so every column fits without scrolling sideways */
-  .fb-holdings .fb-h-name span { display: none; }
-  .fb-holdings .fb-h-name b { max-width: 78px; font-size: 13px; line-height: 1.25; }
-  .fb-holdings { font-size: 12px; }
-  .fb-holdings th { font-size: 11px; }
-  .fb-holdings th, .fb-holdings td { padding-left: 3px; padding-right: 3px; }
-  .fb-holdings .fb-h-avg small { font-size: 10px; }
   .fb-axis { font-size: 15px; }
   .fb-re-top { gap: 16px; }
 }
@@ -249,15 +236,25 @@
 .fb-next-t span { font-weight: 600; } .fb-next-t .up { color: var(--ok); } .fb-next-t .down { color: var(--critical); }
 .fb-next-f { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 6px; font-size: 16px; }
 .fb-next-f small { display: block; font-size: 13px; color: var(--text-muted); }
-.fb-lv { width: 100%; border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums; }
-.fb-lv th { font-size: 13px; font-weight: 500; color: var(--text-muted); text-align: center; padding: 0 4px 6px; }
-.fb-lv td { text-align: center; padding: 10px 4px; border-top: 1px solid var(--border); }
-.fb-lv .fb-lv-n { text-align: right; padding-inline-start: 0; }
-.fb-lv-n b { font-size: 16.5px; font-weight: 700; }
-.fb-lv-n small { display: block; font-size: 13px; color: var(--text-muted); }
-.fb-lv-n em { display: inline-block; font-style: normal; font-size: 12.5px; font-weight: 600; margin-inline-start: 8px; padding: 1px 9px; border-radius: 999px; background: var(--t); color: var(--c); white-space: nowrap; }
-.fb-lv-now { font-weight: 700; }
-.fb-lv td[dir=ltr], .fb-lv .fb-ed { white-space: nowrap; }
 .page .fb-sec-top + .fb-fund { margin-top: 12px; border-top: 0; }
-@media (max-width: 600px) { .fb-lv { font-size: 15px; } .fb-lv th, .fb-lv td { padding-left: 2px; padding-right: 2px; } .fb-lv-n em { margin-inline-start: 6px; padding: 1px 7px; } .page .fb-tile .fb-title { font-size: 20px; } }
+@media (max-width: 600px) { .page .fb-tile .fb-title { font-size: 20px; } }
 .page .fb-pay { color: var(--c) !important; background: var(--t); }
+.fb-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0 12px; }
+.fb-two > div { background: var(--t); border-radius: 16px; padding: 10px 14px 12px; min-width: 0; }
+.fb-two > div > span:first-child { display: block; font-size: 14px; color: var(--text-muted); }
+.fb-two .fb-pct { font-size: 22px; font-weight: 700; } .fb-two .fb-sec-amt { font-size: 15px; margin: 0; text-align: right; }
+.fb-hr-t { display: grid; grid-template-columns: minmax(0,1.3fr) .8fr 1fr .9fr; gap: 6px; align-items: start; font-size: 16px; }
+.fb-hr-t > b { font-size: 16.5px; font-weight: 700; line-height: 1.3; }
+.fb-hr-t > span { text-align: center; } .fb-hr-t .fb-pct { font-size: 15px; } .fb-hr-t .fb-pct + .fb-pct { display: block; font-size: 13px; font-weight: 500; }
+.fb-hold-head { font-size: 13px; color: var(--text-muted); margin-top: 14px; }
+.fb-hold-h { font-size: 15px; font-weight: 600; margin: 18px 0 0; }
+.fb-hr { padding: 12px 0; border-top: 1px solid var(--border); } .fb-hold-head + .fb-hr { margin-top: 6px; }
+.fb-hr-s { font-size: 13.5px; color: var(--text-muted); margin-top: 3px; line-height: 1.6; }
+.fb-hr-s > span { white-space: nowrap; }
+.fb-hr-s em { font-style: normal; font-weight: 600; margin-inline-end: 8px; padding: 1px 9px; border-radius: 999px; background: var(--t); color: var(--c); }
+.fb-hr-l { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.fb-hr-l > div { display: grid; grid-template-columns: auto 1fr; column-gap: 6px; align-items: baseline; border: 1px solid var(--border); border-radius: 12px; padding: 5px 10px 6px; min-width: 0; }
+.fb-hr-l > .on { background: var(--t); border-color: transparent; }
+.fb-hr-l small { font-size: 13px; color: var(--text-muted); } .fb-hr-l .fb-ed { font-size: 15px; white-space: nowrap; text-align: left; }
+.fb-hr-l b { grid-column: 1 / -1; font-size: 16px; font-weight: 700; text-align: right; }
+.fb-none { color: var(--text-muted); font-size: 16px; }

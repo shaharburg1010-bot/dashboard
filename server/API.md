@@ -57,7 +57,7 @@ Notes:
 - The study fund and the Analyst gemel sit inside `finance.shortMedium` but count as long range.
 - Page order: total, short range, medium range, long range, plan, real estate, spending, insurance.
 - The page shows numbers only. `plan.theme`, rules, notes and `spending.insights` / `trends` are kept but not shown.
-  Stock levels edited on the page are saved in `finance.planEdits` as `i:<ticker>:sellTarget`, `:review` and `:exit`.
+  Stock levels show in the stock's row in the portfolio. Levels edited on the page are saved in `finance.planEdits` as `i:<ticker>:sellTarget`, `:review` and `:exit`.
 
 A new holding needs at least `ticker`, `name`, `shares`, plus a first `price`, `valueIls` and `gainPct`
 taken from the broker, so the app can work out its cost. After that the app keeps it up to date.

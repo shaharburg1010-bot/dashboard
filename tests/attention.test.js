@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { attentionItems, dueLabel, inDays, isIsoDate, isMoneyDebt, policyEnd, priceMark, propertyInfo, tasksNow } from '../content.js';
+import { attentionItems, dueLabel, inDays, isIsoDate, isMoneyDebt, levelGap, policyEnd, priceMark, propertyInfo, tasksNow } from '../content.js';
 import { applyChanges } from '../inbox.js';
 import { diff, docFromState, toState } from '../model.js';
 import { sectionOfOp } from '../sections.js';
@@ -81,4 +81,9 @@ test('a stock is marked only when its price reached a planned level', () => {
   assert.deepEqual([200, 150, 99, 300, null].map((p) => priceMark(p, l)), [null, 'review', 'exit', 'target', null]);
   assert.equal(priceMark(90, { target: '-', review: '-', exit: '' }), null);
   assert.equal(priceMark(90, undefined), null);
+});
+
+test('a level shows how far the price has to move, in percent', () => {
+  assert.deepEqual([levelGap(200, 250), levelGap(200, '150'), levelGap('1,000', '$900')].map(Math.round), [25, -25, -10]);
+  for (const [p, l] of [[200, '-'], [null, 100], [0, 100], [200, '']]) assert.equal(levelGap(p, l), null);
 });

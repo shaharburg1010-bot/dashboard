@@ -74,6 +74,13 @@ export function priceMark(price, levels) {
   return target != null && p >= target ? 'target' : null;
 }
 
+// How far the price has to move to reach a level, in percent: +20 is a rise of 20%, -9 a fall of 9%. null when one is missing.
+export function levelGap(price, level) {
+  const n = (v) => parseFloat(String(v ?? '').replace(/[,$]/g, ''));
+  const p = n(price), l = n(level);
+  return p > 0 && l > 0 ? (l / p - 1) * 100 : null;
+}
+
 // The next renewal on or after `today` (a Date) for 'MM-DD' or 'YYYY-MM-DD' (the year is ignored: it renews yearly).
 function nextRenewal(renews, today) {
   const m = /^(?:\d{4}-)?(\d{1,2})-(\d{1,2})$/.exec(String(renews || '').trim());
