@@ -175,8 +175,6 @@
   .page-head{margin-bottom:20px;}
   .page-head h1{font-size:26px;font-weight:800;}
   .page-head .sub{color:var(--text-muted);font-size:15px;margin-top:4px;}
-  .page-help{margin-top:22px;padding:14px 4px 0;border-top:1px solid var(--border);color:var(--text-muted);font-size:13.5px;line-height:1.6;}
-  .page-help-title{font-weight:700;font-size:13.5px;color:var(--text);margin-bottom:4px;}
 
   .panel{
     background:var(--surface);
@@ -1247,11 +1245,6 @@ body{font-variant-numeric:tabular-nums;}
 /* documents */
 .page .panel>.doc-list{background:var(--surface);border-radius:15px;padding:0 14px;}
 .page .doc-list .h-ic{color:var(--c);}
-/* help, folded at the bottom */
-.page details.page-help{border:0;margin-top:20px;padding:0 6px;font-size:15px;line-height:1.7;text-align:center;}
-.page details.page-help summary{cursor:pointer;list-style:none;color:var(--text-muted);}
-.page details.page-help summary::-webkit-details-marker{display:none;}
-.page details.page-help[open]{text-align:start;} .page details.page-help[open] summary{margin-bottom:8px;font-weight:600;}
 @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .page .add-fold button,:root:not([data-theme="light"]) .page .plt-water.plt-all{color:#0F1420;} }
 @media (min-width:1000px){
   .page:not([data-page=home]):not([data-page=finance]):not([data-page=property]):not([data-page=debts]){max-width:820px;margin-inline:auto;}

@@ -806,7 +806,7 @@
       byCat[t.cat].push(t);
     });
     var html = backLink();
-    html += '<div class="page-head"><h1>משימות</h1><div class="sub help">העיגול מסמן משימה כבוצעה ומוריד אותה מהרשימה · לחיצה על משימה פותחת אותה: טקסט, תאריך, נושא, הערה וקישור ליומן · ״להעלות לעכשיו״ או תאריך בשבוע הקרוב מעלים אותה לראש הדף ולדף הראשי · לחיצה על נושא פותחת אותו · ״עריכה״ מאפשרת לגרור נושאים ומשימות</div></div>';
+    html += '<div class="page-head"><h1>משימות</h1></div>';
     html += '<div class="h-areas">';
     var now = window.__DASH__.content.tasksNow(state.tasks, todayIsoDate(), 7), inNow = {};
     now.forEach(function(t){ inNow[t.id] = true; });
@@ -1490,7 +1490,7 @@
   function leisurePageHTML(state){
     var lz = state.leisure || {books:[],movies:[],travel:[],learning:[],cooking:[]};
     var html = backLink();
-    html += '<div class="page-head"><h1>פנאי</h1><div class="sub help">לחיצה על רשימה פותחת אותה · לחיצה על פריט או על ההערה שלו עורכת אותם · ״עריכה״ מאפשרת לגרור ולמחוק · כשמוסיפים ספר בלי שם מחבר, השם מושלם לבד · ● ליד מתכון: גם תמר אוהבת אותו</div></div>';
+    html += '<div class="page-head"><h1>פנאי</h1></div>';
     var sectionDefs = {
       books: leisureListHTML('books', 'ספרים לקריאה', 'ספר חדש…', 'שם המחבר/ת (אם לא ידוע — השאירו ריק)', lz.books||[], 'אין ספרים ברשימה כרגע', true),
       movies: leisureListHTML('movies', 'סרטים שמעניינים', 'סרט חדש…', null, lz.movies||[], 'אין סרטים ברשימה כרגע', false),
@@ -1551,7 +1551,7 @@
   function sportsPageHTML(state){
     var s = state.sports;
     var html = backLink();
-    html += '<div class="page-head"><h1>כושר</h1><div class="sub help">לחיצה על אימון פותחת את התרגילים · לחיצה על משקל, על שם תרגיל או על הסטים עורכת אותם · ״סיימתי היום״ רושם את האימון ביומן ובגרף · ״עריכה״ מאפשרת לגרור ולמחוק</div></div>';
+    html += '<div class="page-head"><h1>כושר</h1></div>';
     html += workoutSummaryHTML(state);
     s.days.forEach(function(d){
       var key = 'day:'+d.id, ed = !!EDITING[key];
@@ -1858,7 +1858,7 @@
     var s = srtData(state), st = srtStats(state, SRT_UI.back), g = st.goals;
     var names = [srtStats(state, 0).period.name, srtStats(state, 1).period.name];
     var html = backLink();
-    html += '<div class="page-head"><h1>גיחות</h1><div class="sub help">תקופה היא חצי שנה, והכפתורים למעלה עוברים לתקופה הקודמת. ימים ישנים יותר נמחקים לבד · לחיצה על יום פותחת אותו: צוות, גיחות, כשירויות והערה, ולחיצה על כל אחד מהם עורכת אותו · כפתור הסוג (אימונים, מאמן, כוננות קצרה, כוננות 120) וכפתור הגיחה (יום, לילה, מאמן) מתחלפים בלחיצה · ימי זכאות: יום אימון או מאמן הוא יום אחד, ויומיים בנחיתת לילה אחרי חצות. כוננות היא יומיים, ויום כוננות עוקב מוסיף אחד</div></div>';
+    html += '<div class="page-head"><h1>גיחות</h1></div>';
     html += '<div class="panel"><div class="panel-head"><h2>'+'תקופה '+esc(st.period.name)+'</h2>'
           + '<div class="srt-switch">'
           + '<button type="button" class="'+(SRT_UI.back===0?'on':'')+'" data-action="srtper" data-back="0">'+esc(names[0])+'</button>'
@@ -2117,7 +2117,7 @@
     var wd = new Date().getDay();
     var plants = A.plantList(state), due = A.dueToday(plants, log, today);
     var html = backLink();
-    html += '<div class="page-head"><h1>בית</h1><div class="sub help">הימים ליד כל צמח הם ההמלצה להשקיה בחורף. הכלל שגובר: אצבע באדמה, ואם היא עוד לחה מחכים · ״השקיתי״ רושם השקיה להיום · צמח שהושקה לאחרונה לא יופיע ב״להשקות היום״ · אחרי גשם לא משקים את מה שהגשם הגיע אליו · ״עריכה״ מאפשרת למחוק השקיה שנרשמה בטעות</div></div>';
+    html += '<div class="page-head"><h1>בית</h1></div>';
     html += '<div class="panel plt-today"><div class="panel-head"><h2>להשקות היום</h2><span class="badge">'+due.length+'</span></div><div class="panel-body plt-today-body">';
     if(!due.length) html += '<div class="hc-empty">אין צמחים להשקות היום 🌿</div>';
     else {
@@ -2231,7 +2231,7 @@
     DIET_UI.refocus = !!(ae && ae.id === 'dz-q');
     var days = dietWeek(dd, sunday);
     var html = backLink();
-    html += '<div class="page-head"><h1>תזונה</h1><div class="sub help">כותבים מה אכלתם ולוחצים Enter או «בדוק»: Gemini מעריך קלוריות וחלבון, ואתם מחליטים אם להוסיף · «ידני» מוסיף בלי בדיקה · לחיצה על מספר ביומן עורכת אותו · 📷 צילום מנה · מאכלים קבועים וארוחות נוספים בלחיצה · לחיצה על יום בגרף פותחת אותו, גם כדי להשלים יום קודם · יעד קבוע של קלוריות וחלבון לכל יום · הסיכום השבועי (ראשון עד שבת) מוצג ליד · מפתחות ה-AI, היעדים, המאכלים והארוחות נמצאים בהגדרות</div></div>';
+    html += '<div class="page-head"><h1>תזונה</h1></div>';
     html += dietHeroHTML(dd, days, sunday);
     html += dietLogHTML(dd);
     html += dietMenuHTML(dd);
@@ -2920,15 +2920,6 @@
     document.documentElement.classList.toggle('fin-dark', fn === financePageHTML);
     setNavOpen(false);
     appEl.innerHTML = appBarHTML(hash) + '<main class="page '+(PAGE_TINT[hash]||'')+'" data-page="'+(fn === homeHTML ? 'home' : hash.slice(1))+'">' + fn(STATE) + '</main>';
-    // Usage instructions live at the bottom of each page, not under the title.
-    var help = appEl.querySelector('.page-head .sub.help');
-    if(help){
-      var box = document.createElement('details');
-      box.className = 'page-help';
-      box.innerHTML = '<summary>איך משתמשים בדף</summary>' + help.innerHTML;
-      help.remove();
-      appEl.querySelector('.page').appendChild(box);
-    }
     bindFolds(appEl);
     bind();
     bindNav();
