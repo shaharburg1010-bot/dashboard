@@ -41,7 +41,7 @@ If the answer is no, move it into the data first. Example: the plants page (`pla
 7. **Approvals (Shahar, 5.12.2026):** reading and editing files, tests and local commits need no approval.
    Since 23.12.2026 a normal push goes through on its own, with code too, once the tests pass. Only a force push, deleting
    a branch, or a change to `sync.js`, `serverdrive.js`, `server/store.mjs`, `server/app.mjs` asks. Sending and deleting also ask. Rules in `.claude/settings.json`, the push check in
-   `.claude/hooks/push-guard.sh`. Run `git push` as its own command, not chained.
+   `.claude/hooks/push-guard.py`. Run `git push` as its own command, not chained.
 
 ## Where things are
 | File | Role |

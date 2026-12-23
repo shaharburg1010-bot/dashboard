@@ -883,15 +883,15 @@
   html.nav-open .nav-drawer{transform:none;}
   html.nav-open body{overflow:hidden;}
   .nav-drawer-head{font-size:19px;font-weight:800;padding:4px 12px 14px;margin-bottom:6px;border-bottom:1px solid var(--border);}
-  .nav-link{display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;font-size:17px;font-weight:600;color:var(--text);text-decoration:none;}
-  .nav-link:hover{background:var(--surface-2);}
-  .nav-link.on{background:var(--accent-soft);color:var(--accent);}
-  .nav-ic{width:26px;text-align:center;font-size:19px;}
-  .nav-group{background:var(--surface-2);border-radius:16px;padding:12px;margin:8px 0;}
-  .nav-group-h{display:flex;align-items:center;gap:12px;font-size:17px;font-weight:700;color:var(--text);}
-  .nav-subs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
-  .nav-sub{background:var(--surface);border-radius:11px;padding:10px 13px;font-size:16px;font-weight:500;color:var(--text);text-decoration:none;}
-  .nav-sub.on{background:var(--accent-soft);color:var(--accent);font-weight:700;}
+  .nav-group{padding:4px 0;}
+  .nav-link{display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:14px;font-size:18px;font-weight:700;color:var(--text);text-decoration:none;}
+  .nav-ic{width:34px;height:34px;border-radius:11px;background:var(--t);color:var(--c);display:grid;place-items:center;flex:none;}
+  .nav-group.on>.nav-link{color:var(--c);}
+  .nav-group.on .nav-ic{background:var(--c);color:var(--surface);}
+  .nav-subs{display:grid;padding-inline-start:46px;}
+  .nav-sub{padding:7px 10px;border-radius:11px;font-size:16px;font-weight:400;color:var(--text-muted);text-decoration:none;}
+  .nav-sub.on{background:var(--t);color:var(--c);font-weight:600;}
+  @media (hover:hover){.nav-link:hover,.nav-sub:hover{background:var(--surface-2);}}
   @media (max-width:600px){ .appbar{margin:-20px -10px 16px;padding-left:12px;padding-right:12px;} }
 
 /* ---- Design 21.11.2026: navy, Heebo, hero card (canvas row 5) ---- */

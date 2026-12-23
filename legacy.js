@@ -223,35 +223,34 @@
   // (Shahar, 20.11.2026). render() adds it, so pages no longer need their own back link.
   function backLink(){ return ''; }
   // Screens of one subject share a menu entry and are switched with tabs at the top (Shahar, 23.12.2026).
-  // [name, icon, [[hash, tab name], ...]]
+  // [name, icon, colour, [[hash, tab name], ...]]
   function navGroups(){
     var pr = window.__DASH__.content.propertyInfo(STATE);
     return [
-      ['ראשי', '📊', [['#home','']]], ['משימות', '✅', [['#tasks','']]],
-      ['כסף', '💰', [['#finance','פיננסים'],['#debts','חובות']].concat(pr ? [['#property',pr.name]] : [])],
-      ['גוף', '💪', [['#diet','תזונה'],['#sports','כושר']]],
-      ['גיחות', '✈️', [['#sorties','']]],
+      ['ראשי', 'grid', 'a-tasks', [['#home','']]], ['משימות', 'tasks', 'a-tasks', [['#tasks','']]],
+      ['כסף', 'money', 'a-tasks', [['#finance','פיננסים'],['#debts','חובות']].concat(pr ? [['#property',pr.name]] : [])],
+      ['גוף', 'sport', 'a-body', [['#diet','תזונה'],['#sports','כושר']]],
+      ['גיחות', 'fly', 'a-fly', [['#sorties','']]],
       // The home he lives in and the apartment he rents out are two subjects, never one group (Shahar, 23.12.2026).
-      ['אישי', '🏠', [['#plants','בית'],['#leisure','פנאי'],['#documents','מסמכים']]]
+      ['אישי', 'person', 'a-att', [['#plants','בית'],['#leisure','פנאי'],['#documents','מסמכים']]]
     ];
   }
   function appBarHTML(hash){
     var cur = (!hash || hash === '#') ? '#home' : hash, groups = navGroups(), tabs = '';
-    var link = function(g, cls, icon){
-      var on = g[2].some(function(p){ return p[0]===cur; });
-      if(on && g[2].length > 1) tabs = '<nav class="sub-tabs" aria-label="'+esc(g[0])+'">'+g[2].map(function(p){
-        return '<a href="'+p[0]+'"'+(p[0]===cur?' class="on" aria-current="page"':'')+'>'+esc(p[1])+'</a>'; }).join('')+'</nav>';
-      return '<a class="'+cls+(on?' on':'')+'" href="'+g[2][0][0]+'"'+(on?' aria-current="page"':'')+'>'+(icon?'<span class="nav-ic" aria-hidden="true">'+g[1]+'</span>':'')+esc(g[0])+'</a>';
-    };
-    // The side menu: a group with several pages is a heading with its pages under it, one tap to any page.
+    var isOn = function(g){ return g[3].some(function(p){ return p[0]===cur; }); };
+    var page = function(p, cls){ return '<a class="'+cls+(p[0]===cur?' on':'')+'" href="'+p[0]+'"'+(p[0]===cur?' aria-current="page"':'')+'>'+esc(p[1])+'</a>'; };
+    groups.forEach(function(g){
+      if(isOn(g) && g[3].length > 1) tabs = '<nav class="sub-tabs" aria-label="'+esc(g[0])+'">'+g[3].map(function(p){ return page(p, ''); }).join('')+'</nav>';
+    });
+    // The side menu: every subject is the same row, with or without pages under it (Shahar, 23.12.2026).
     var links = groups.map(function(g){
-      var l = link(g, 'nav-link', true);
-      return g[2].length < 2 ? l : '<div class="nav-group"><div class="nav-group-h"><span class="nav-ic" aria-hidden="true">'+g[1]+'</span>'+esc(g[0])+'</div><div class="nav-subs">'
-        + g[2].map(function(p){ return '<a class="nav-sub'+(p[0]===cur?' on':'')+'" href="'+p[0]+'"'+(p[0]===cur?' aria-current="page"':'')+'>'+esc(p[1])+'</a>'; }).join('')+'</div></div>'; }).join('');
+      return '<div class="nav-group '+g[2]+(isOn(g)?' on':'')+'"><a class="nav-link" href="'+g[3][0][0]+'"'+(isOn(g) && g[3].length < 2 ? ' aria-current="page"' : '')+'><span class="nav-ic">'+hIcon(g[1],19)+'</span>'+esc(g[0])+'</a>'
+        + (g[3].length > 1 ? '<div class="nav-subs">'+g[3].map(function(p){ return page(p, 'nav-sub'); }).join('')+'</div>' : '')+'</div>'; }).join('');
+    var bar = groups.map(function(g){ return '<a class="appbar-tab'+(isOn(g)?' on':'')+'" href="'+g[3][0][0]+'"'+(isOn(g)?' aria-current="page"':'')+'>'+esc(g[0])+'</a>'; }).join('');
     return '<div class="appbar"><button type="button" class="appbar-menu" id="navOpen" aria-label="פתח תפריט" aria-expanded="false"><span></span><span></span><span></span></button>'
       + '<a class="appbar-title" href="#home">דשבורד אישי</a>'
       // Computer (wide screen): the pages as tabs in the bar instead of the ☰ menu (Shahar, 23.11.2026).
-      + '<nav class="appbar-tabs" aria-label="דפים">'+groups.map(function(g){ return link(g, 'appbar-tab'); }).join('')+'</nav></div>'
+      + '<nav class="appbar-tabs" aria-label="דפים">'+bar+'</nav></div>'
       + '<div class="nav-scrim" id="navScrim"></div>'
       + '<nav class="nav-drawer" id="navDrawer" aria-label="דפים"><div class="nav-drawer-head">דשבורד אישי</div>'+links+'</nav>'+tabs;
   }
@@ -505,6 +504,8 @@
     key:'<path d="M12 14a4 4 0 1 1-1.2-2.8L20 4M16.5 6.8l2.7 2.7"/>',
     bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',
     chev:'<path d="M15 6l-6 6 6 6"/>',
+    grid:'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+    person:'<circle cx="12" cy="8" r="4"/><path d="M4.5 20c.8-4 3.8-6 7.5-6s6.7 2 7.5 6"/>',
     doc:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>'
   };
   function hIcon(name, size){

@@ -29,7 +29,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/push-guard.sh"
+            "command": "python3 /home/shahar/code/dashboard-dev/.claude/hooks/push-guard.py"
           }
         ]
       }
