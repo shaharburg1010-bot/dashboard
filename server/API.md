@@ -63,6 +63,12 @@ taken from the broker, so the app can work out its cost. After that the app keep
 Keys the page does not read (for example `finance.candidates`) are kept but not shown.
 Showing something new needs a change in the app code, not only in the data.
 
+## Where the documents page reads from
+`documents` (area `tasks`) is a list of links to files in Shahar's private Drive: `id`, `name`, `group`, `url` (https only),
+optional `note` (one short line, e.g. an expiry date). Groups show in the order they first appear.
+Add one with `POST /v1/set`, path `documents.<list length>`; change one with `documents.<position>.name`.
+To remove one, set `documents` to the full remaining list with `"replace": true`. Never put an ID or account number here.
+
 ## The investment portfolio comes from a file (since 20.11.2026)
 Holdings abroad (`ibkr.holdings` quantities and costs), the bank funds (`bank.securitiesBreakdown` units),
 `finance.shortTerm`, `ibkr.cashUsd` and the whole `finance.plan` are copied by the app from the

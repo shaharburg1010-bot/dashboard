@@ -13,6 +13,10 @@
 //       { "add": "finance.spending.yearly", "item": { "id": "m365", "name": "Microsoft 365", "amount": 429, "renews": "01-20" } }
 //   diet.mealTimes = ['בוקר', 'צהריים', 'ערב']    meal groups on the diet page (diet inbox folder)
 //       a meal whose cat is not listed still shows, after these.
+//   documents = [ { id, name, group, url, note? } ]    the מסמכים page: links to files in Drive  (tasks inbox folder)
+//       groups show in the order they first appear; only https links are shown.
+//       { "add": "documents", "item": { "id": "warranty", "name": "אחריות מקרר", "group": "דירה", "url": "https://drive.google.com/…" } }
+//       { "update": "documents", "id": "warranty", "fields": { "note": "עד 2028" } }   { "remove": "documents", "id": "warranty" }
 export const BUCKET_KEYS = ['food', 'recurring', 'oneOff', 'fun'];
 // Defaults for a missing name only (the four budget keys are fixed by finance.spending.budget).
 const BUCKET_DEFAULT_NAMES = { food: 'אוכל', fun: 'בילויים', recurring: 'שוטפות', oneOff: 'חד-פעמי' };
@@ -91,4 +95,17 @@ export function mealTimes(diet) {
   const out = (Array.isArray(d.mealTimes) ? d.mealTimes : []).map(String).filter(Boolean);
   for (const m of d.meals || []) if (m && m.cat && !out.includes(m.cat)) out.push(m.cat);
   return out;
+}
+
+// -> [{ name, items: [{ id, name, url, note }] }] for the מסמכים page. Items without a name or an https link are left out.
+export function documentGroups(state) {
+  const list = state && Array.isArray(state.documents) ? state.documents : [];
+  const groups = new Map();
+  for (const d of list) {
+    if (!d || !d.id || !d.name || !/^https:\/\//i.test(String(d.url || ''))) continue;
+    const g = String(d.group || 'כללי');
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push({ id: String(d.id), name: String(d.name), url: String(d.url), note: d.note ? String(d.note) : '' });
+  }
+  return [...groups].map(([name, items]) => ({ name, items }));
 }

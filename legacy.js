@@ -223,7 +223,7 @@
   // (Shahar, 20.11.2026). render() adds it, so pages no longer need their own back link.
   function backLink(){ return ''; }
   var NAV_PAGES = [
-    ['#home', 'בית', '🏠'], ['#tasks', 'משימות', '✅'], ['#finance', 'פיננסים', '💰'], ['#debts', 'חובות והלוואות', '🤝'],
+    ['#home', 'בית', '🏠'], ['#tasks', 'משימות', '✅'], ['#finance', 'פיננסים', '💰'], ['#debts', 'חובות והלוואות', '🤝'], ['#documents', 'מסמכים', '📄'],
     ['#diet', 'תזונה', '🥗'], ['#sports', 'ספורט ואימונים', '🏋️'], ['#sorties', 'גיחות', '✈️'], ['#leisure', 'פנאי', '📚'], ['#plants', 'צמחים', '🪴']
   ];
   function appBarHTML(hash){
@@ -486,6 +486,7 @@
     leisure:'<path d="M4 5h7v14H4zM13 5h7v14h-7z"/>',
     debts:'<path d="M7 7h10v10H7z"/><path d="M3 12h4M17 12h4"/>',
     weight:'<path d="M5 20h14l-2-11H7z"/><circle cx="12" cy="6" r="2"/>',
+    doc:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
     chev:'<path d="M15 6l-6 6 6 6"/>'
   };
   function hIcon(name, size){
@@ -565,6 +566,8 @@
     html += '<div class="h-list">';
     html += '<a class="h-row big" href="#debts">'+hIcon('debts',22)+'<span class="h-row-t"><span class="t">חובות והלוואות</span><span class="n num">'+fmt(sumDebtAmount(owed))+'</span><span class="s">חייבים לשחר · שחר חייב '+fmt(sumDebtAmount(owes))+'</span></span></a>';
     if(lw) html += '<a class="h-row" href="#diet">'+hIcon('weight',22)+'<span class="h-row-t"><span class="t">משקל</span><span class="s">יעד '+dd.stats.goal+' ק״ג</span></span><span class="v num">'+lw.kg.toFixed(1)+'</span></a>';
+    var docN = window.__DASH__.content.documentGroups(state).reduce(function(a,g){ return a + g.items.length; }, 0);
+    if(docN) html += '<a class="h-row" href="#documents">'+hIcon('doc',22)+'<span class="h-row-t"><span class="t">מסמכים</span></span><span class="v num">'+docN+'</span></a>';
     state.tasks.filter(function(t){ return t.urgent; }).slice(0,3).forEach(function(t){
       html += '<a class="h-row" href="#tasks">'+hIcon('tasks',22)+'<span class="h-row-t"><span class="t">'+esc(t.text)+'</span><span class="s">דחוף</span></span></a>';
     });
@@ -1969,6 +1972,23 @@
     });
   }
 
+  /* ---------- DOCUMENTS PAGE (מסמכים) ----------
+     Links to files in Shahar's private Drive. The list is data (state.documents, see content.js), never code. */
+  function documentsPageHTML(state){
+    var groups = window.__DASH__.content.documentGroups(state);
+    var html = backLink() + '<div class="page-head"><h1>מסמכים</h1></div>';
+    if(!groups.length) html += '<div class="panel"><div class="hc-empty" style="padding:14px 18px;">עוד אין מסמכים</div></div>';
+    groups.forEach(function(g){
+      html += '<div class="panel"><div class="panel-head"><h2>'+esc(g.name)+'</h2></div><div class="doc-list">';
+      g.items.forEach(function(d){
+        html += '<a class="h-row" href="'+esc(d.url)+'" target="_blank" rel="noopener noreferrer">'+hIcon('doc',22)
+          + '<span class="h-row-t"><span class="t">'+esc(d.name)+'</span>'+(d.note ? '<span class="s">'+esc(d.note)+'</span>' : '')+'</span>'+hIcon('chev',18)+'</a>';
+      });
+      html += '</div></div>';
+    });
+    return html;
+  }
+
   /* ---------- PLANTS PAGE (צמחים) ----------
      Each plant: photo, recommended weekday(s) for watering, and "when did I last water it".
      Everything is data (leisure.plants, leisure.plantPhotos, leisure.plantWater; see plants.js): plants are
@@ -2716,7 +2736,8 @@
     '#leisure': leisurePageHTML,
     '#diet': dietPageHTML,
     '#sorties': sortiesPageHTML,
-    '#plants': plantsPageHTML
+    '#plants': plantsPageHTML,
+    '#documents': documentsPageHTML
   };
 
   function currentRoute(){

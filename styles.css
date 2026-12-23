@@ -937,6 +937,8 @@ body{font-variant-numeric:tabular-nums;}
 .h-row-t .n{font-size:26px;font-weight:700;line-height:1.2;}
 .h-row-t .s{font-size:13.5px;color:var(--text-muted);}
 .h-row .v{font-size:17px;font-weight:500;}
+.doc-list{padding:0 20px;}
+.doc-list .h-row:last-child{border-bottom:0;}
 .h-more{text-align:center;padding:12px 0 14px;font-size:16px;font-weight:500;color:var(--accent);text-decoration:none;}
 
 /* Computer (23.11.2026): not a stretched phone. Pages as tabs in the bar, home in two columns. */
