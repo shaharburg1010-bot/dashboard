@@ -3149,6 +3149,7 @@
         var wasUrgent = t.urgent;
         t.urgent = !t.urgent;
         if(t.urgent && !wasUrgent){
+          delete OPEN_TASKS[id];   // the line moves up folded (Shahar, 24.12.2026)
           // Jumps to the top of its own category: pull it out and reinsert
           // right before the first other task that shares its category.
           STATE.tasks.splice(idx, 1);
