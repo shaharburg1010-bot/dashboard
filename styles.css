@@ -1276,6 +1276,9 @@ body{font-variant-numeric:tabular-nums;}
 .page ul.tasks>li.tk .tk-f>:first-child{grid-column:1!important;grid-row:1!important;}
 .page ul.tasks>li.tk .tk-f>:last-child{grid-column:2!important;grid-row:1!important;}
 .page .tk .tk-f{min-height:46px;}
+/* iPhone: the built-in date field keeps its own width and runs out of the box; without the built-in look it follows ours */
+.page ul.tasks>li.tk .tk-f input[type=date]{-webkit-appearance:none;appearance:none;min-width:0!important;height:46px;line-height:26px;}
+.page ul.tasks>li.tk .tk-f input[type=date]::-webkit-date-and-time-value{margin:0;text-align:start;min-height:26px;}
 
 /* The circle of a task on the home page is a button of its own; the line next to it opens the tasks page */
 .h-todo{padding:0;gap:0;}
